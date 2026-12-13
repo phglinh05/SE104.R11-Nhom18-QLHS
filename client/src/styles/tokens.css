@@ -1,0 +1,68 @@
+:root {
+  --color-primary-navy: #102a46;
+  --color-secondary-navy: #1c4268;
+  --color-champagne-gold: #d8b56d;
+  --color-light-navy: #e8eff6;
+  --color-ivory: #faf9f6;
+  --color-background: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text-primary: #0f172a;
+  --color-text-body: #334155;
+  --color-text-secondary: #64748b;
+  --color-placeholder: #94a3b8;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-error: #dc2626;
+  --color-information: #2563eb;
+
+  --font-family-app: 'Source Sans 3', sans-serif;
+  --font-family-landing-display: 'Noto Serif', serif;
+  --font-size-landing-display-min: 64px;
+  --font-size-landing-display-max: 80px;
+  --font-size-page-heading: 26px;
+  --font-size-section-heading: 20px;
+  --font-size-card-heading: 16px;
+  --font-size-statistic: 32px;
+  --font-size-body-large: 16px;
+  --font-size-body: 14px;
+  --font-size-caption: 12px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-body: 1.5;
+  --line-height-heading: 1.25;
+  --line-height-display: 1.1;
+
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-small: 2px;
+  --radius-default: 4px;
+  --radius-large: 6px;
+  --border-width: 1px;
+  --shadow-surface: none;
+  --shadow-overlay: 0 4px 12px rgb(15 23 42 / 8%);
+  --focus-color: var(--color-information);
+  --focus-width: 2px;
+
+  --sidebar-width: 240px;
+  --sidebar-width-collapsed: 72px;
+  --header-height: var(--space-64);
+  --content-padding: var(--space-24);
+  --card-padding: var(--space-24);
+  --card-gap-min: var(--space-16);
+  --card-gap-max: var(--space-24);
+  --input-height: 40px;
+  --button-height: 40px;
+  --table-row-height: var(--space-48);
+  --modal-width-small: 400px;
+  --modal-width-default: 560px;
+  --modal-width-large: 800px;
+}

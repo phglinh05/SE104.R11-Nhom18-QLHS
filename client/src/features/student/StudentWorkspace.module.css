@@ -1,0 +1,34 @@
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.metric { padding: var(--space-12) var(--space-16); }
+.metric + .metric { border-inline-start: var(--border-width) solid var(--color-border); }
+.metric dt { color: var(--color-text-secondary); }
+.metric dd {
+  margin: var(--space-4) 0 0;
+  color: var(--color-primary-navy);
+  font-size: var(--font-size-section-heading);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pass { color: var(--color-success); }
+.fail { color: var(--color-error); }
+.missing { color: var(--color-text-secondary); }
+
+@container workspace (max-width: 55rem) {
+  .metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .metric:nth-child(3n + 1) { border-inline-start: 0; }
+  .metric:nth-child(n + 4) { border-block-start: var(--border-width) solid var(--color-border); }
+}
+
+@container workspace (max-width: 29rem) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric:nth-child(n) { border-inline-start: 0; }
+  .metric:nth-child(even) { border-inline-start: var(--border-width) solid var(--color-border); }
+  .metric:nth-child(n + 3) { border-block-start: var(--border-width) solid var(--color-border); }
+}

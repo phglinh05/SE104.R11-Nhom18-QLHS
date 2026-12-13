@@ -1,0 +1,103 @@
+.studentPage {
+  display: grid;
+  gap: var(--space-16);
+  --student-gutter: var(--space-16);
+  --student-section-columns: minmax(9rem, 1fr) minmax(0, 3fr);
+  min-width: 0;
+}
+
+.register {
+  min-width: 0;
+  background: var(--color-surface);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-24);
+  padding-inline: var(--student-gutter);
+}
+.views button {
+  padding: var(--space-12) 0;
+  min-height: var(--input-height);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+}
+.metadata { color: var(--color-text-secondary); }
+.numeric, .metadata { font-variant-numeric: tabular-nums; }
+.register :global(.ant-table table) { border-radius: 0; }
+.register :global(.ant-table-tbody > tr:hover > td) { background: var(--color-background); }
+.register :global(.ant-table-tbody > tr > td.ant-table-column-sort) { background: var(--color-surface); }
+
+.dossierHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-12) var(--space-24);
+  align-items: end;
+  padding-block-end: var(--space-16);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.studentPage .dossierHeading h1 {
+  color: var(--color-primary-navy);
+  font-size: var(--internal-page-heading);
+  overflow-wrap: anywhere;
+}
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  gap: var(--space-16) var(--space-32);
+  margin: 0;
+}
+.identity dt, .definition dt { color: var(--color-text-secondary); font-size: var(--font-size-caption); }
+.identity dd, .definition dd { margin: 0; overflow-wrap: anywhere; }
+.identity dd { color: var(--color-primary-navy); font-weight: var(--font-weight-semibold); }
+.saved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+  color: var(--color-success);
+}
+
+.dossier, .admission {
+  background: var(--color-surface);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.section {
+  display: grid;
+  grid-template-columns: var(--student-section-columns);
+  gap: var(--student-gutter);
+  padding: var(--space-24) var(--student-gutter);
+}
+.section + .section, .formActions { border-block-start: var(--border-width) solid var(--color-border); }
+.studentPage .section h2 { font-size: var(--font-size-body-large); color: var(--color-primary-navy); }
+.sectionContent { min-width: 0; }
+.definition, .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  margin: 0;
+}
+.fields > label { width: 100%; }
+.formActions, .resultsToolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-16);
+}
+.formActions { padding: var(--space-16) var(--student-gutter); }
+.resultsToolbar { margin-block-end: var(--space-12); }
+.reportLink { margin-block-start: var(--space-12); }
+
+@container workspace (max-width: 43rem) {
+  .studentPage { --student-section-columns: minmax(0, 1fr); }
+  .dossierHeading { grid-template-columns: minmax(0, 1fr); }
+  .identity { grid-column: auto; grid-row: auto; }
+}
+@container workspace (max-width: 25rem) {
+  .views { gap: 0 var(--space-12); }
+  .fields, .definition { grid-template-columns: minmax(0, 1fr); }
+}

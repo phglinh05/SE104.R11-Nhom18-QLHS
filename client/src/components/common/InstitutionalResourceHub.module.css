@@ -1,0 +1,102 @@
+.hub {
+  min-inline-size: 0;
+  font: var(--font-weight-regular) var(--font-size-body) / var(--line-height-body) var(--font-family-app);
+}
+
+.surface {
+  --hub-divider: rgb(255 255 255 / 15%);
+  padding: var(--space-32);
+  border-radius: var(--radius-default);
+  background: var(--color-primary-navy);
+  color: var(--color-surface);
+}
+
+.surface p { margin: 0; }
+.brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-12);
+}
+.brand img { flex: none; object-fit: contain; }
+.wordmark {
+  white-space: nowrap;
+  font: var(--font-weight-bold) var(--font-size-page-heading) / var(--line-height-heading) var(--font-family-landing-display);
+}
+.wordmark span, .groupLabel { color: var(--color-champagne-gold); }
+.systemName, .institution { color: var(--color-light-navy); }
+.brand .systemName { margin-inline-start: auto; }
+
+.navigation,
+.institution {
+  display: grid;
+  gap: var(--space-24);
+  margin-block-start: var(--space-24);
+  padding-block-start: var(--space-24);
+  border-block-start: var(--border-width) solid var(--hub-divider);
+}
+
+.navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.navigation ul {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.groupLabel {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-inline-size: 100%;
+  padding: var(--space-4) 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.action svg { flex: none; }
+button.action { color: var(--color-surface); }
+button.action:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
+.action:focus-visible {
+  outline: var(--focus-width) solid var(--color-champagne-gold);
+  outline-offset: 2px;
+}
+
+.institution { display: block; }
+.institution .schoolName {
+  margin-block-end: var(--space-4);
+  color: var(--color-surface);
+  font-weight: var(--font-weight-medium);
+}
+
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  padding-block-start: var(--space-12);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+@media (max-width: 48rem) {
+  .surface { padding: var(--space-24); }
+  .navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 37rem) {
+  .surface { padding: var(--space-16); }
+  .navigation { grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+  .brand .systemName { flex-basis: 100%; margin-inline-start: 0; }
+}

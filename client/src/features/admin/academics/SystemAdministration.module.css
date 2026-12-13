@@ -1,0 +1,23 @@
+.settings, .accountForm { background: var(--color-surface); border-block: var(--border-width) solid var(--color-border); }
+.section { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr); gap: var(--space-24); padding: var(--space-24); }
+.section + .section { border-block-start: var(--border-width) solid var(--color-border); }
+.section > div, .accountForm { display: grid; gap: var(--space-12); min-width: 0; }
+.section h2, .accountForm h2 { color: var(--color-primary-navy); }
+.fields { display: grid; gap: var(--space-12) var(--space-16); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.fields label { width: 100%; }
+.fields small { font-weight: var(--font-weight-regular); color: var(--color-text-secondary); }
+.fields small[role='alert'], .fields input[aria-invalid='true'] + small { color: var(--color-error); }
+.footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding: var(--space-16) var(--space-24); border-block-start: var(--border-width) solid var(--color-border); }
+.accountForm { padding: var(--space-24); }
+.accountFields { display: grid; gap: var(--space-12) var(--space-16); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.accountFields label { width: 100%; }
+.recordButton { max-width: 100%; height: auto; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-32); margin: 0; }
+.facts dt { color: var(--color-text-secondary); font-size: var(--font-size-caption); }
+.facts dd { margin: 0; overflow-wrap: anywhere; color: var(--color-primary-navy); font-weight: var(--font-weight-semibold); }
+@container workspace (max-width: 40rem) {
+  .section { grid-template-columns: minmax(0, 1fr); }
+}
+@container workspace (max-width: 34rem) {
+  .accountFields { grid-template-columns: minmax(0, 1fr); }
+}

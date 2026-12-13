@@ -1,54 +1,41 @@
-# Phần mềm Quản lý học sinh
+# TS SIS — Hệ thống thông tin học sinh
 
-Đồ án môn **SE104.R11 – Nhập môn Công nghệ phần mềm**
-Trường Đại học Công nghệ Thông tin, ĐHQG-HCM – Khoa Công nghệ Phần mềm
+## Giới thiệu
 
-Giảng viên hướng dẫn: TS. Đỗ Thị Thanh Tuyền
+TS SIS là đồ án Quản lý học sinh của Nhóm 18, lớp SE104.R11, mô phỏng nghiệp vụ học vụ tại Trường THPT Tứ Sắc. Bản demo có giao diện cho Quản trị viên, Giáo viên và Học sinh.
 
-## Nhóm 18
+## Yêu cầu môi trường
 
-| STT | Họ và tên | MSSV | Vai trò |
-|---|---|---|---|
-| 1 | Hoàng Thái Ngọc | 23521023 | Trưởng nhóm |
-| 2 | Phạm Thị Khánh Linh | 23520848 | Thành viên |
-| 3 | Trần Thị Phương Linh | 23520851 | Thành viên |
-| 4 | Phạm Thị Xuân Mai | 23520911 | Thành viên |
+- Node.js 20.19+ trong nhánh 20.x, hoặc từ 22.12 trở lên.
+- npm đi kèm Node.js. Môi trường đã kiểm tra dùng Node.js 26.15.0 và npm 11.21.3.
 
-## Công nghệ
+## Clone và khởi chạy
 
-- **client:** React (Vite) + Ant Design
-- **server:** Node.js + Express, kiến trúc 3 lớp `routes → services (BUS) → repositories (DAL)`
-- **CSDL:** MySQL 8 (thư viện `mysql2`)
+Sau khi nhánh `feature/ui-foundation` có trên GitHub, chạy các lệnh sau:
 
-## Cấu trúc thư mục
-
-```
-client/src/pages/     GUI: các màn hình
-server/routes/        nhận HTTP, xác thực và phân quyền
-server/services/      BUS: kiểm tra qui định, tính toán (không viết SQL)
-server/repositories/  DAL: nơi duy nhất viết SQL
+```sh
+git clone --branch feature/ui-foundation https://github.com/phglinh05/SE104.R11-Nhom18-QLHS.git
+cd SE104.R11-Nhom18-QLHS
+npm ci --prefix client
+npm run dev --prefix client
 ```
 
-## Cài đặt và chạy
+Nếu PowerShell chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm`. Vite mặc định dùng cổng 5173. Nếu cổng bận, dùng URL `Local` mà terminal hiển thị.
 
-Yêu cầu: Node.js 20 trở lên, MySQL 8, Git.
+## Truy cập demo
 
-1. Kéo code về và cài thư viện:
-   ```
-   git clone https://github.com/phglinh05/SE104.R11-Nhom18-QLHS.git
-   cd SE104.R11-Nhom18-QLHS
-   npm run install:all
-   ```
-2. Tạo file cấu hình: copy `server/.env.example` thành `server/.env`, điền mật khẩu MySQL vào `DB_PASSWORD`
-   và một chuỗi bất kỳ vào `JWT_SECRET`.
-3. Chạy cả client và server:
-   ```
-   npm run dev
-   ```
-   - Client: http://localhost:5173
-   - Server: http://localhost:3000 (kiểm tra: http://localhost:3000/api/health)
+1. Mở [Developer Resource Hub](http://localhost:5173/dev), chọn **Đăng nhập bằng tài khoản thử**, chọn tài khoản rồi nhấn **Đăng nhập**.
+2. Ở lần chạy đầu, chọn **Quản trị viên (quantri)**. Cuối trang Tổng quan, trong nhóm **Xem trước workspace**, chọn **Chuẩn bị dữ liệu xem thử** rồi **Bổ sung dữ liệu** để tạo tài khoản và dữ liệu mẫu cho Giáo viên và Học sinh.
+3. Dùng nút **Đăng xuất** ở cuối Sidebar, quay lại Hub rồi đăng nhập bằng tài khoản của vai trò muốn xem.
 
-## Lưu ý
+| Vai trò | Tài khoản mẫu | URL trực tiếp |
+| --- | --- | --- |
+| Quản trị viên | `quantri` | [Tổng quan Admin](http://localhost:5173/dev/admin/dashboard) |
+| Giáo viên | `review.gv01` | [Tổng quan Giáo viên](http://localhost:5173/dev/teacher/dashboard) |
+| Học sinh | `review.hs001` | [Trang chủ Học sinh](http://localhost:5173/dev/student/dashboard) |
 
-- Không commit file `server/.env`.
-- Tên bảng, cột và qui định phải khớp báo cáo (Chương 3, 4).
+URL trực tiếp yêu cầu phiên demo đúng vai trò. Khi chưa có phiên, ứng dụng chuyển về Hub để chọn tài khoản.
+
+## Dữ liệu demo và backend
+
+Demo chạy độc lập với frontend. Dữ liệu học vụ mẫu và các thay đổi được lưu trong `localStorage` của trình duyệt, còn phiên thử được lưu theo tab. Các workspace demo chỉ có trong chế độ development. Tích hợp API nghiệp vụ và xác thực backend chưa hoàn tất, nên chạy demo không cần khởi động server, cấu hình `.env` hoặc kết nối MySQL.

@@ -18,6 +18,8 @@ yarn-error.log*
 pnpm-debug.log*
 *.log
 coverage/
+.cache/
+dist-ssr/
 
 # IDE / hệ điều hành
 .vscode/
@@ -26,3 +28,6 @@ coverage/
 .DS_Store
 Thumbs.db
 *.swp
+*.tmp
+*.bak
+*.orig

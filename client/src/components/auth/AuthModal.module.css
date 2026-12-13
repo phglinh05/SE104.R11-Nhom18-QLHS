@@ -1,0 +1,248 @@
+.root {
+  --auth-easing: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.root .container {
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+}
+
+.root .mask {
+  background: rgb(0 0 0 / 52%);
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.root .container .close {
+  inset-block-start: var(--space-12);
+  inset-inline-end: var(--space-12);
+  z-index: 2;
+}
+
+.panels {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  block-size: min(34rem, calc(100dvh - var(--space-48)));
+}
+
+.panels::after {
+  position: absolute;
+  inset: auto 0 0 auto;
+  inline-size: var(--space-64);
+  block-size: var(--space-24);
+  background: color-mix(in srgb, var(--color-champagne-gold) 42%, var(--color-ivory));
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+  content: '';
+}
+
+.campus {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--color-primary-navy);
+  color: var(--color-surface);
+}
+
+.campus img,
+.campus::after {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.campus img {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 28%;
+}
+
+.campus::after {
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    transparent 30%,
+    color-mix(in srgb, var(--color-primary-navy) 87%, transparent) 68%,
+    var(--color-primary-navy) 93%
+  );
+  content: '';
+}
+
+.campusCopy {
+  padding: clamp(var(--space-24), 3.1vw, var(--space-48));
+}
+
+.schoolName {
+  margin: 0 0 var(--space-12);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.campusTitle {
+  margin: 0;
+  font-family: var(--font-family-landing-display);
+  font-size: clamp(1.375rem, 2.2vw, 2rem);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+}
+
+.campusTitle span:last-child {
+  color: var(--color-champagne-gold);
+}
+
+.campusTitle::after {
+  display: block;
+  inline-size: var(--space-48);
+  block-size: var(--space-4);
+  margin-block: var(--space-16);
+  background: var(--color-champagne-gold);
+  content: '';
+}
+
+.campusName,
+.campusEnglishName {
+  margin: 0;
+  font-size: var(--font-size-body-large);
+  color: var(--color-ivory);
+}
+
+.campusEnglishName {
+  font-size: var(--font-size-body);
+}
+
+.formPanel {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-48) clamp(var(--space-24), 3vw, var(--space-48)) var(--space-24);
+  background: var(--color-surface);
+  font-family: var(--font-family-app);
+}
+
+.loginContent {
+  flex: none;
+  margin-block: auto;
+}
+
+.loginContent h2 {
+  margin: 0 0 var(--space-24);
+  color: var(--color-primary-navy);
+  font-size: var(--font-size-page-heading);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-heading);
+}
+
+.form :global(.ant-form-item) {
+  margin-block-end: var(--space-12);
+}
+
+.loginOptions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+  margin-block: var(--space-4) var(--space-16);
+}
+
+.loginOptions button {
+  padding-inline: 0;
+}
+
+.notice {
+  margin-block-end: var(--space-12);
+}
+
+.root :global(.qlhs-auth-dialog-appear-active),
+.root :global(.qlhs-auth-dialog-enter-active) {
+  animation: dialogIn 300ms var(--auth-easing) both;
+}
+
+.root :global(.qlhs-auth-dialog-leave-active),
+.root :global(.qlhs-auth-mask-leave-active) {
+  animation: fadeOut 200ms var(--auth-easing) both;
+}
+
+.root :global(.qlhs-auth-mask-appear-active),
+.root :global(.qlhs-auth-mask-enter-active) {
+  animation: fadeIn 250ms var(--auth-easing) both;
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (max-width: 50rem) {
+  .panels {
+    grid-template-columns: minmax(0, 36fr) minmax(0, 64fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+    block-size: min(29rem, calc(100dvh - var(--space-32)));
+  }
+
+  .campus,
+  .panels::after {
+    display: none;
+  }
+
+  .formPanel {
+    padding-inline: var(--space-16);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root :global(.qlhs-auth-dialog-appear),
+  .root :global(.qlhs-auth-dialog-enter),
+  .root :global(.qlhs-auth-mask-appear),
+  .root :global(.qlhs-auth-mask-enter) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A zero-distance animation still signals completion to Ant Design's motion lifecycle. */
+  .root :global(.qlhs-auth-dialog-appear-active),
+  .root :global(.qlhs-auth-dialog-enter-active),
+  .root :global(.qlhs-auth-dialog-leave-active),
+  .root :global(.qlhs-auth-mask-appear-active),
+  .root :global(.qlhs-auth-mask-enter-active),
+  .root :global(.qlhs-auth-mask-leave-active) {
+    animation: settle 1ms linear;
+  }
+
+  @keyframes settle {
+    from, to { opacity: 1; }
+  }
+}

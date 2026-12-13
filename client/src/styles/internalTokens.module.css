@@ -1,0 +1,17 @@
+.internal {
+  --internal-background: #f9fafb;
+  --internal-border: #e4e7ec;
+  --internal-text: #101828;
+  --internal-muted: #667085;
+  --internal-sidebar-label: #9eadbf;
+  --internal-sidebar-divider: #354c64;
+  --internal-primary-width: 224px;
+  --internal-secondary-width: 240px;
+  --internal-page-heading: 28px;
+  --internal-kpi-value: 38px;
+  --workspace-label-size: var(--font-size-body);
+  --workspace-control-padding: calc(var(--space-12) - var(--border-width));
+  --workspace-filter-width: 11rem;
+  --workspace-search-width: 16rem;
+  --workspace-table-heading-size: var(--font-size-caption);
+}

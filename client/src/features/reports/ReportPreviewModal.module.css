@@ -1,0 +1,24 @@
+.pdfContainer {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+
+.pdfBody {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-16);
+  border: var(--border-width) solid #e4e7ec;
+  border-radius: var(--radius-default);
+  background: #f9fafb;
+}
+
+.pdfPage {
+  display: block;
+  width: min(100%, 595px);
+  height: auto;
+  margin-inline: auto;
+  border: var(--border-width) solid #e4e7ec;
+}
+
+.pdfLoading { min-height: 10rem; }

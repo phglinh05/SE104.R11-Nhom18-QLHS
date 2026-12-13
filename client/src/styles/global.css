@@ -1,0 +1,13 @@
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text-body);
+  font-family: var(--font-family-app);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+}
+
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
