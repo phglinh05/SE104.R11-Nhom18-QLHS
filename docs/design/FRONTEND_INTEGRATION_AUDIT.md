@@ -54,7 +54,7 @@ Kho duy nhất là `lhp-sis-academics-v1`. Admin ghi học sinh, lớp, giáo vi
 | High | Tab Admin đã mở có thể giữ dữ liệu cũ sau thao tác từ tab khác. | Dashboard, AcademicWorkspace và dev identity dùng chung hook theo dõi storage. |
 | High | Bản nháp điểm đề cập một hàng đã được sửa ở tab khác. | Ghi nhận giá trị gốc khi bắt đầu sửa hàng. Kiểm tra đối chiếu khi lưu và từ chối toàn bộ lô nếu hàng đã thay đổi. Giữ bản nháp để người dùng xử lý. |
 | Medium | Đăng xuất Admin và rời trang khi có bản xem trước báo cáo chưa lưu có thể bỏ dữ liệu đang nhập. | Áp dụng cùng guard dùng cho form/lưới đối với đăng xuất và bản xem trước. Các phần được lưu thành công vẫn điều hướng theo luồng cũ. |
-| Medium | Browser Back/Forward có thể bỏ bản nháp khi chuyển giữa entry lịch sử của SPA. | BrowserRouter hiện hành không hỗ trợ blocker cho POP qua data-router API. Giữ xác nhận điều hướng nội bộ, đổi hồ sơ, đăng xuất và `beforeunload`; chuyển router cần review riêng. |
+| Medium | Ở thời điểm Phase 14.3, BrowserRouter có thể bỏ bản nháp khi dùng Back/Forward trong SPA. | Mục này đã được xử lý tại Final Frontend Checkpoint bằng Data Router và `useBlocker`. Xem [kết quả kiểm thử](FRONTEND_COMPLETION_AUDIT.md#bàn-giao-hardening). |
 | Low | Bảng điểm hoặc PDF trên màn hình hẹp có thể cần cuộn ngang trong vùng nội dung. | Backlog tinh chỉnh bề rộng cột và độ dễ đọc bản xem trước, giữ thiết kế đã duyệt. |
 
 ## Kiểm thử và bàn giao

@@ -1,0 +1,3 @@
+INSERT INTO KHOI (TenKhoi) VALUES ('10'), ('11'), ('12') ON DUPLICATE KEY UPDATE MaKhoi = MaKhoi;
+INSERT INTO THAMSO (Id, TuoiToiThieu, TuoiToiDa, SiSoToiDa, DiemDatMon, DiemDatHocKy)
+VALUES (1, 15, 20, 40, 5.00, 5.00) ON DUPLICATE KEY UPDATE Id = Id;

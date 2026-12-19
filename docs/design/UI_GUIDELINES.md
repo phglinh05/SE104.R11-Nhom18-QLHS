@@ -79,7 +79,7 @@ Ghép AcademicToolbar với bảng trên cùng bề mặt. Dùng nhãn ngắn ch
 
 ## Định hướng tổ chức frontend
 
-Giữ Vite, JavaScript/JSX, `App.jsx`, `main.jsx`, ConfigProvider viVN và BrowserRouter. Shared components nằm tại `src/components/common/`, khung nội bộ tại `src/layouts/main/`, báo cáo dùng chung tại `src/features/reports/` và Dashboard tại `src/features/admin/dashboard/`. Route review và Gallery chỉ có khi chạy dev. Xem [Component Guide](COMPONENT_GUIDE.md).
+Giữ Vite, JavaScript/JSX, `App.jsx`, `main.jsx`, ConfigProvider viVN và Data Router của React Router. Shared components nằm tại `src/components/common/`, khung nội bộ tại `src/layouts/main/`, báo cáo dùng chung tại `src/features/reports/` và Dashboard tại `src/features/admin/dashboard/`. Route review và Gallery chỉ có khi chạy dev. Xem [Component Guide](COMPONENT_GUIDE.md).
 
 ## Checklist bàn giao
 

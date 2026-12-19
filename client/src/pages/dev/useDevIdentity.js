@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { accountIdentity, accountProfile, accountsOf } from '../../features/admin/academics/accountData.js'
 import { readAcademicData } from '../../features/admin/academics/academicData.js'
 import { useAcademicSnapshot, writeAcademicSnapshot } from '../../features/admin/academics/useAcademicSnapshot.js'
@@ -48,13 +48,11 @@ export function useDevIdentity() {
     return account.role
   }
 
-  function logout() {
-    if (!window.dispatchEvent(new Event('workspace-identity-change', { cancelable: true }))) return false
+  const logout = useCallback(() => {
     sessionStorage.removeItem(sessionKey)
     setSnapshot(readAcademicData())
     setSession(null)
-    return true
-  }
+  }, [setSnapshot])
 
   function save(update) {
     const latest = readAcademicData()

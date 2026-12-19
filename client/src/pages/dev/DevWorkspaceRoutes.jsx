@@ -1,4 +1,4 @@
-import { lazy, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { Alert, Button, Modal } from 'antd'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { InstitutionalResourceHub, PageHeader } from '../../components/common'
@@ -53,9 +53,18 @@ export default function DevWorkspaceRoutes() {
   const location = useLocation()
   const identity = useDevIdentity()
   const principal = identity.principal
+  const clearSession = identity.logout
+
+  useEffect(() => {
+    if (location.pathname === devRoutes.root && location.state?.logout) {
+      clearSession()
+      navigate(devRoutes.root, { replace: true })
+    }
+  }, [clearSession, location.pathname, location.state, navigate])
 
   function logout() {
-    if (identity.logout()) navigate(devRoutes.root, { replace: true })
+    if (location.pathname === devRoutes.root) return clearSession()
+    navigate(devRoutes.root, { replace: true, state: { logout: true } })
   }
 
   function login(id) {
@@ -68,6 +77,7 @@ export default function DevWorkspaceRoutes() {
   }
 
   const atHub = location.pathname.replace(/\/$/, '') === devRoutes.root
+  if (atHub && location.state?.logout) return null
   if (atHub) return <DeveloperHub identity={identity} onLogin={login} onLogout={logout} />
   if (!principal) return <Navigate to={devRoutes.root} replace state={{ requested: {
     pathname: location.pathname, search: location.search, hash: location.hash,
@@ -79,7 +89,10 @@ export default function DevWorkspaceRoutes() {
       {Object.entries(workspaceRoutes).map(([role, records]) => (
         <Route key={role} path={role.toLowerCase()} element={role === principal.account.role
           ? <WorkspaceLayout role={role} onLogout={logout} identity={identity} />
-          : <Navigate to={devRoutes.root} replace />}>
+          : <main style={{ padding: 'var(--space-32)' }}>
+            <PageHeader title="Không có quyền truy cập" />
+            <Link to={devRoutes.root}>Về Developer Resource Hub</Link>
+          </main>}>
           <Route index element={<WorkspaceIndex role={role} />} />
           {records.map(route => {
             const academic = role === 'ADMIN' && academicMenus.has(route.menu)

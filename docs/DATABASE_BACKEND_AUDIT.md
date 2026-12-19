@@ -1,5 +1,7 @@
 # Phase 12.1 — Database & Data Model Audit
 
+Bản [đề xuất thiết kế Phase 12.2](DATABASE_DESIGN_DECISIONS.md) ghi các quyết định chờ duyệt. [Nền tảng Phase 12.2](DATABASE_FOUNDATION.md) ghi kết quả mới nhất trên MySQL 8.4.8 biệt lập. Các mục bên dưới là baseline của Phase 12.1.
+
 Review sau Phase 14.3 đã hoàn tất. **Phase 12.2 sẵn sàng chuẩn bị DAL và môi trường kiểm thử biệt lập. Migration và nghiệm thu MySQL đang BLOCKED** cho đến khi kết nối được và các quyết định dưới đây được duyệt. Giữ các mục 1–6 làm baseline cho phần không đổi. Xem [roadmap workspace](design/WORKSPACE_ROADMAP.md) và [danh mục API đề xuất](API_CONTRACT_INVENTORY.md).
 
 **VERIFIED** có bằng chứng trong repository hoặc kết quả lệnh. **INFERRED** là rủi ro suy ra từ source hoặc đề xuất kỹ thuật. **NOT VERIFIED** là điểm cần thêm tài liệu hoặc môi trường. Phạm vi audit tại nhánh `feature/ui-foundation`.

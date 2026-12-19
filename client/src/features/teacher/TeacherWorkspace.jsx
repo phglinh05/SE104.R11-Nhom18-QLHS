@@ -215,16 +215,17 @@ function Grades({ data, scope, term, setTerm, query, save, profile }) {
   const [search, setSearch] = useState('')
   const [registerSearch, setRegisterSearch] = useState('')
   const status = query.get('status')
-  const confirmLeave = useUnsavedChanges(Object.keys(draft).length > 0, 'Bỏ các thay đổi điểm chưa lưu?')
+  const { confirmLeave } = useUnsavedChanges(Object.keys(draft).length > 0, 'Bỏ các thay đổi điểm chưa lưu?')
   const board = scope.slots.find(slot => slot.key === key)
   const register = scope.slots.filter(slot =>
     (status !== 'incomplete' || (slot.writable && slot.roster.length > 0 && slot.state !== 'complete')) &&
     normalize(slot.group.name + ' ' + slot.subject.name).includes(normalize(registerSearch)))
   function change(action) {
-    if (!confirmLeave()) return
-    setDraft({})
-    setSearch('')
-    action()
+    confirmLeave(() => {
+      setDraft({})
+      setSearch('')
+      action()
+    })
   }
   return <>
     <Heading title={status === 'incomplete' ? 'Bảng điểm cần hoàn thành' : 'Bảng điểm'} />

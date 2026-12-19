@@ -2,6 +2,7 @@
   --color-primary-navy: #102a46;
   --color-secondary-navy: #1c4268;
   --color-champagne-gold: #d8b56d;
+  --color-accent-text-on-light: #82601f;
   --color-light-navy: #e8eff6;
   --color-ivory: #faf9f6;
   --color-background: #f5f6f8;
@@ -9,8 +10,8 @@
   --color-border: #e2e8f0;
   --color-text-primary: #0f172a;
   --color-text-body: #334155;
-  --color-text-secondary: #64748b;
-  --color-placeholder: #94a3b8;
+  --color-text-secondary: #58677b;
+  --color-placeholder: var(--color-text-secondary);
   --color-success: #15803d;
   --color-warning: #b45309;
   --color-error: #dc2626;

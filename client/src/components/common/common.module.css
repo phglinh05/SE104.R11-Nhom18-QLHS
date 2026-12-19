@@ -55,3 +55,7 @@
   gap: var(--space-8);
   padding: var(--space-24);
 }
+.refreshStatus {
+  min-block-size: var(--space-24);
+  color: var(--color-text-secondary);
+}

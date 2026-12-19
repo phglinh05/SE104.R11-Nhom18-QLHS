@@ -1,5 +1,9 @@
 # TS SIS — Danh mục hợp đồng API đề xuất
 
+Các thay đổi liên quan đến năm, kỳ, roster, độ chính xác và snapshot còn chờ duyệt trong [đề xuất thiết kế Phase 12.2](DATABASE_DESIGN_DECISIONS.md).
+
+Các hợp đồng repository đã triển khai và kết quả MySQL nằm trong [Nền tảng Phase 12.2](DATABASE_FOUNDATION.md#hợp-đồng-dal-cho-phase-123). Inventory này tiếp tục mô tả endpoint nghiệp vụ đề xuất.
+
 Phase 12.1 Review. Endpoint, model và tên service/repository dưới đây là đề xuất để review. Backend hiện đã có `GET /api/health`. Phạm vi phân quyền lấy từ [ma trận quyền](design/ROLE_PERMISSION_MATRIX.md) và [audit tích hợp](design/FRONTEND_INTEGRATION_AUDIT.md). Chi tiết cột SQL, quyết định dữ liệu và giao dịch xem [Database & Backend Audit](DATABASE_BACKEND_AUDIT.md).
 
 ## Quy ước dùng chung
@@ -67,3 +71,21 @@ In có thể dùng cùng DTO phạm vi cho HTML. Chốt ở 12.4 xem cần giữ
 - Thu hồi hoặc vô hiệu hóa phiên khi khóa tài khoản, đổi vai trò/liên kết, đổi hoặc đặt lại mật khẩu và đăng xuất theo chính sách. Cơ chế cấp thông tin xác thực nội bộ, reset, phiên dài hạn và refresh chốt trong Phase 13. Không có đăng ký công khai.
 - Lưu mật khẩu dưới dạng hash bằng thư viện phù hợp, bảo vệ thông tin xác thực và khóa bí mật, giới hạn thử đăng nhập. Nếu dùng cookie, chốt thuộc tính an toàn và bảo vệ CSRF phù hợp. DTO, log và báo cáo không chứa hash/token.
 - Phase 12 chỉ thử API nghiệp vụ trong môi trường kiểm soát. Điều kiện production gồm xác thực thật, authorization tại resource, kiểm thử thu hồi phiên và chống truy cập chéo.
+
+## Phase 12.3 — Hợp đồng BUS đã triển khai
+
+Điểm vào nội bộ là `createBusinessServices(pool)` trong `server/services/index.js`. Đối số đầu tiên của mỗi thao tác là actor do server tạo bằng `trustedActor`. Adapter ở Phase 12.4 phải lấy actor từ một nguồn danh tính tin cậy, không chuyển role hoặc mã hồ sơ từ payload thành actor. BUS xác minh lại tài khoản, vai trò, liên kết hồ sơ và trạng thái. Các endpoint ở trên vẫn là hợp đồng dự kiến.
+
+| Nhóm và thao tác | Đầu vào và kết quả | Quyền, DAL và giao dịch |
+|---|---|---|
+| `students.admit`, `update`, `search`, `profile`, `history`, `classView`, `enroll` | Hồ sơ `name,birth,gender,address,email`, mã học sinh và version khi sửa. Tra cứu phân trang theo tên, mã, lớp hoặc kỳ. Xếp lớp nhận mã lớp, kỳ và danh sách mã học sinh. | Admin ghi. Teacher đọc lớp/hồ sơ theo phân công. Student xem hồ sơ, lịch sử và lớp của mình. `academic` và `audit`. Khóa khi kiểm tra trùng, sức chứa và xếp lớp theo kỳ. |
+| `administration.teacher`, `saveTeacher`, `saveSubject`, `assign`, `assignments` | Hồ sơ, danh mục có version khi sửa. Phân công nhận `type,classId,termId,teacherId` và `subjectId` cho giảng dạy. Kết quả gồm hồ sơ hoặc slot đã lưu. | Admin ghi. Teacher chỉ đọc hồ sơ mình và phân công trong scope. `administration`, `academic`, `audit`. Khóa ngữ cảnh lớp/kỳ, slot và giáo viên khi phân công. |
+| `grades.gradebook`, `save`, `studentResults` | Lớp–môn–kỳ trả roster và version. Lưu nhận version và `grades[]` gồm `studentId,shortScore,periodScore`. Kết quả học tập đọc theo học sinh và kỳ. | Admin ghi. Teacher chỉ ghi slot được giao, chủ nhiệm đọc lớp phụ trách. Student đọc của mình. `academic`, `administration`, `audit`. Kiểm tra roster, khóa và kiểm tra version trước khi lưu cả lô. |
+| `administration.regulations`, `updateRegulations` | `minAge,maxAge,capacity,subjectPass,semesterPass,version` → chính sách hiện hành. | Admin. `administration` và `audit`. Khóa singleton, kiểm tra version, ghi audit cùng giao dịch. |
+| `reports.preview`, `listSnapshots`, `readSnapshot`, `createSnapshot` | `type,termId,classId?,subjectId?`, ID snapshot khi đọc, `key` khi tạo, phân trang khi liệt kê. Preview trả nhãn dữ liệu tạm và chi tiết tính. | Admin và Teacher đọc trong scope. Teacher xem tổng kết kỳ theo lớp chủ nhiệm. `reports`, `academic`, `administration`. Preview nhất quán. Lưu có idempotency, head–detail–audit cùng giao dịch. Việc tạo mới chỉ bật trong fixture `tssis_test`. |
+| `accounts.find`, `createLocked`, `deactivate` | Username, role và ID hồ sơ phù hợp. Khóa theo ID và version. Trả metadata tài khoản. | Admin. `administration`, `academic`, `audit`. Khóa invariant Admin cuối và kiểm tra liên kết. Tài khoản mới bị khóa, không nhận mật khẩu hoặc token. |
+
+- Lỗi BUS gồm `INVALID_INPUT`, `NOT_FOUND`, `RULE_VIOLATION`, `DUPLICATE`, `CONFLICT`, `FORBIDDEN`, `INVALID_CONTEXT`, `DATABASE_FAILURE` và `PENDING_APPROVAL`. Phase 12.4 sẽ ánh xạ sang HTTP và định nghĩa DTO công khai.
+- Điểm nhập nhận chuỗi thập phân chuẩn tối đa hai chữ số lẻ hoặc `null`. Điểm 0 được giữ riêng. Điểm trung bình dùng phân số chính xác. Kết quả thiếu dữ liệu chưa đủ điều kiện tổng hợp. Preview hiện dùng ngưỡng trên giá trị chính xác và lớp rỗng có tỷ lệ `null`.
+- Chờ duyệt quy tắc làm tròn và phân loại chính thức, danh mục môn chính thức, chuyển lớp giữa kỳ, thay/gỡ phân công theo ngày hiệu lực và quyền lịch sử của giáo viên. Vòng đời mật khẩu, kích hoạt, đổi vai trò/liên kết và thu hồi phiên thuộc công việc xác thực tiếp theo.
+- Kiểm thử tích hợp chạy qua MySQL biệt lập bằng `npm.cmd test --prefix server` với biến môi trường test đã nạp. Ca hai Admin khóa đồng thời cần `TS_BUS_EMPTY_ACCOUNTS_TEST=1` và bảng tài khoản trống trên instance test mới. SQL migration hiện có giữ nguyên byte, `.gitattributes` quy định checkout LF cho các migration.

@@ -7,7 +7,7 @@ import styles from './Academics.module.css'
 
 function SubjectForm({ subject, save, onClose }) {
   const [name, setName] = useState(subject?.name ?? '')
-  const confirmLeave = useUnsavedChanges(name !== (subject?.name ?? ''), 'Tên môn có thay đổi chưa lưu. Rời biểu mẫu?')
+  const { confirmLeave } = useUnsavedChanges(name !== (subject?.name ?? ''), 'Tên môn có thay đổi chưa lưu. Rời biểu mẫu?')
   return <form className={styles.paperForm} onSubmit={event => {
     event.preventDefault()
     const id = subject?.id ?? newId('MH')
@@ -16,7 +16,7 @@ function SubjectForm({ subject, save, onClose }) {
     <h2>{subject ? 'Đổi tên môn' : 'Thêm môn học'}</h2>
     <label className={styles.field}>Tên môn<Input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
     <div className={styles.actions}><Button type="primary" htmlType="submit">Lưu tên môn</Button>
-      <Button onClick={() => { if (confirmLeave()) onClose() }}>Hủy</Button></div>
+      <Button onClick={() => confirmLeave(onClose)}>Hủy</Button></div>
   </form>
 }
 

@@ -1,5 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useRef, useState } from 'react'
+import { Link, Route, Routes } from 'react-router-dom'
 import LandingPage from './pages/public/LandingPage.jsx'
 
 const AuthModal = lazy(() => import('./components/auth/AuthModal.jsx'))
@@ -14,13 +14,18 @@ const DevWorkspaceRoutes = import.meta.env.DEV
 
 function PublicHome() {
   const [authOpen, setAuthOpen] = useState(null)
+  const authTrigger = useRef(null)
 
   return (
     <>
-      <LandingPage onOpenAuth={() => setAuthOpen(true)} />
+      <LandingPage inert={authOpen === true} onOpenAuth={trigger => {
+        authTrigger.current = trigger
+        setAuthOpen(true)
+      }} />
       {authOpen !== null && (
         <Suspense fallback={null}>
-          <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+          <AuthModal open={authOpen} onClose={() => setAuthOpen(false)}
+            afterClose={() => authTrigger.current?.focus({ preventScroll: true })} />
         </Suspense>
       )}
     </>
@@ -43,7 +48,12 @@ export default function App() {
           />
         </>
       )}
-      <Route path="*" element={null} />
+      <Route path="*" element={
+        <main style={{ padding: 'var(--space-32)' }}>
+          <h1>Không tìm thấy trang</h1>
+          <Link to="/">Về trang chủ</Link>
+        </main>
+      } />
     </Routes>
   )
 }

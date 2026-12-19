@@ -11,7 +11,7 @@ TS SIS là đồ án Quản lý học sinh của Nhóm 18, lớp SE104.R11, mô 
 
 ## Clone và khởi chạy
 
-Sau khi nhánh `feature/ui-foundation` có trên GitHub, chạy các lệnh sau:
+Chạy các lệnh dưới đây để mở bản demo từ nhánh `feature/ui-foundation`.
 
 ```sh
 git clone --branch feature/ui-foundation https://github.com/phglinh05/SE104.R11-Nhom18-QLHS.git
@@ -38,4 +38,4 @@ URL trực tiếp yêu cầu phiên demo đúng vai trò. Khi chưa có phiên, 
 
 ## Dữ liệu demo và backend
 
-Demo chạy độc lập với frontend. Dữ liệu học vụ mẫu và các thay đổi được lưu trong `localStorage` của trình duyệt, còn phiên thử được lưu theo tab. Các workspace demo chỉ có trong chế độ development. Tích hợp API nghiệp vụ và xác thực backend chưa hoàn tất, nên chạy demo không cần khởi động server, cấu hình `.env` hoặc kết nối MySQL.
+Bản demo chạy bằng frontend. Dữ liệu học vụ mẫu và các thay đổi được lưu trong `localStorage` của trình duyệt, còn phiên thử được lưu theo tab. Workspace demo chỉ có trong chế độ development. Frontend chưa kết nối MySQL thực tế hay dùng API nghiệp vụ và xác thực backend. Để chạy demo, chỉ cần khởi động client.

@@ -82,13 +82,15 @@ function GradeEditor({ data, save, query }) {
   const subject = find(data.subjects, subjectId)
   const teacher = find(data.teachers, data.assignments[slotKey(classId, subjectId, term)])
   const entering = subject?.active
-  const confirmLeave = useUnsavedChanges(dirty, 'Bỏ các thay đổi điểm chưa lưu?')
+  const { confirmLeave } = useUnsavedChanges(dirty, 'Bỏ các thay đổi điểm chưa lưu?')
 
   function changeContext(setValue) {
     return event => {
-      if (!confirmLeave()) return
-      setDraft({})
-      setValue(event.target.value)
+      const { value } = event.target
+      confirmLeave(() => {
+        setDraft({})
+        setValue(value)
+      })
     }
   }
 

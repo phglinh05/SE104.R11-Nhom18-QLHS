@@ -1,0 +1,5 @@
+ALTER TABLE CTBAOCAOTKMON ADD CONSTRAINT ck_bctkm_rate
+  CHECK (SiSo = 0 OR TiLe * 100 = ((20000 * SoLuongDat + SiSo) DIV NULLIF(2 * SiSo, 0)));
+
+ALTER TABLE CTBAOCAOTKHOCKY ADD CONSTRAINT ck_bctkhk_rate
+  CHECK (SiSo = 0 OR TiLe * 100 = ((20000 * SoLuongDat + SiSo) DIV NULLIF(2 * SiSo, 0)));

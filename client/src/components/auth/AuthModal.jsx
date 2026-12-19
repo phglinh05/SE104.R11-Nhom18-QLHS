@@ -2,11 +2,28 @@ import { useState } from 'react'
 import { Alert, Modal } from 'antd'
 import { brand, brandAsset } from '../../config/brand.js'
 import LoginForm from './LoginForm.jsx'
+import { createSubmission } from '../common/asyncOperation.js'
 import styles from './AuthModal.module.css'
 
-function AuthContent() {
+const authErrors = {
+  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  ACCOUNT_LOCKED: 'Tài khoản đã bị khóa.',
+  SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  unauthorized: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  forbidden: 'Tài khoản không có quyền đăng nhập.',
+  validation: 'Vui lòng kiểm tra thông tin đăng nhập.',
+  network: 'Không thể kết nối. Hãy kiểm tra mạng và thử lại.',
+  server: 'Máy chủ chưa thể xử lý đăng nhập. Vui lòng thử lại.',
+}
+
+function AuthContent({ authenticate, sessionError }) {
   const [feedback, setFeedback] = useState('')
-  const notice = feedback && <Alert className={styles.notice} type="info" showIcon title={feedback} />
+  const [submit] = useState(() => createSubmission())
+  const [operation, setOperation] = useState({ status: 'idle' })
+  const error = operation.error
+  const errorText = error ? (authErrors[error.code] ?? authErrors[error.kind] ?? authErrors.server) : authErrors[sessionError]
+  const notice = (feedback || errorText) && <Alert className={styles.notice} type={errorText && !feedback ? 'error' : 'info'}
+    showIcon title={feedback || errorText} />
 
   return (
     <div className={styles.panels}>
@@ -32,8 +49,14 @@ function AuthContent() {
         <div className={styles.loginContent}>
           <h2>Đăng nhập</h2>
           <LoginForm
-            onSubmit={() => setFeedback('Đăng nhập chưa được kết nối với máy chủ.')}
+            onSubmit={values => {
+              if (!authenticate) return setFeedback('Đăng nhập chưa được kết nối với máy chủ.')
+              setFeedback('')
+              return submit(() => authenticate(values), setOperation)
+            }}
             onForgotPassword={() => setFeedback('Chức năng quên mật khẩu chưa được kết nối với máy chủ.')}
+            pending={operation.status === 'submitting'}
+            fieldErrors={error?.kind === 'validation' ? error.fields : undefined}
             feedback={notice}
           />
         </div>
@@ -42,11 +65,26 @@ function AuthContent() {
   )
 }
 
-export default function AuthModal({ open, onClose }) {
+function wrapTab(event) {
+  if (event.key !== 'Tab') return
+  const controls = [...event.currentTarget.querySelectorAll('button, input, a[href], [tabindex]')]
+    .filter(node => node.tabIndex >= 0 && !node.disabled && node.getAttribute('aria-disabled') !== 'true' && node.getClientRects().length)
+  const first = controls[0]
+  const last = controls.at(-1)
+  if (!first) return
+  if (event.shiftKey ? event.target === first : event.target === last) {
+    event.preventDefault()
+    const next = event.shiftKey ? last : first
+    next.focus()
+  }
+}
+
+export default function AuthModal({ open, onClose, afterClose, authenticate, sessionError }) {
   return (
     <Modal
       open={open}
       onCancel={onClose}
+      afterClose={afterClose}
       title="Đăng nhập"
       closable={{ 'aria-label': 'Đóng cửa sổ xác thực' }}
       width="min(clamp(46rem, 58.4vw, 60rem), calc(100% - 32px))"
@@ -56,6 +94,7 @@ export default function AuthModal({ open, onClose }) {
       mask={{ closable: true }}
       focusable={{ trap: true, focusTriggerAfterClose: true }}
       destroyOnHidden
+      modalRender={node => <div onKeyDown={wrapTab}>{node}</div>}
       rootClassName={styles.root}
       styles={{ container: { padding: 0 } }}
       classNames={{
@@ -67,7 +106,7 @@ export default function AuthModal({ open, onClose }) {
       transitionName="qlhs-auth-dialog"
       maskTransitionName="qlhs-auth-mask"
     >
-      <AuthContent />
+      <AuthContent authenticate={authenticate} sessionError={sessionError} />
     </Modal>
   )
 }

@@ -14,7 +14,7 @@ function AccountForm({ data, account, save, role, onClose }) {
   const [draft, setDraft] = useState(initial)
   const [attempted, setAttempted] = useState(false)
   const dirty = Object.keys(blank).some(key => draft[key] !== initial[key])
-  const confirmLeave = useUnsavedChanges(dirty, 'Tài khoản có thay đổi chưa lưu. Rời biểu mẫu?')
+  const { confirmLeave } = useUnsavedChanges(dirty, 'Tài khoản có thay đổi chưa lưu. Rời biểu mẫu?')
   const errors = attempted ? accountErrors(data, draft) : {}
   const profile = accountProfile(data, draft.role, draft.profileId)
   const profiles = draft.role === 'TEACHER' ? data.teachers : data.students
@@ -56,7 +56,7 @@ function AccountForm({ data, account, save, role, onClose }) {
       </>}
     </div>
     <div className={shared.actions}><Button type="primary" htmlType="submit" disabled={Boolean(account && !dirty)}>Lưu tài khoản</Button>
-      <Button onClick={() => { if (confirmLeave()) onClose(account?.id) }}>Hủy</Button></div>
+      <Button onClick={() => confirmLeave(() => onClose(account?.id))}>Hủy</Button></div>
   </form>
 }
 

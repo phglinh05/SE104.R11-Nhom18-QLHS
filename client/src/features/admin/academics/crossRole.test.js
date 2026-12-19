@@ -4,9 +4,36 @@ import { sessionIdentity } from '../../../pages/dev/useDevIdentity.js'
 import { studentView } from '../../student/studentData.js'
 import { saveTeacherGrades, teacherReportRows, teacherScope } from '../../teacher/teacherData.js'
 import { saveAccount, setAccountLocked } from './accountData.js'
-import { assignRoster, assignTeacher, checkGradeDraft, initialDevData, markKey, readAcademicData, reportDraft, rules, saveRegulations, seed } from './academicData.js'
+import { assignRoster, assignTeacher, checkGradeDraft, initialDevData, markKey, readAcademicData, reportDraft, rules, saveRegulations, seed, validateStudent } from './academicData.js'
 
 const slot = { classId: '10A1', subjectId: 'MH01', term: '1' }
+
+test('admission through cross-role results and immutable subject report', () => {
+  const student = { id: 'HS-CHECKPOINT', name: 'Học sinh kiểm thử', birth: '2010-06-12',
+    gender: 'Nam', address: 'Địa chỉ mẫu', email: 'checkpoint@example.test', classId: '' }
+  assert.equal(validateStudent({ ...student, birth: '2015-06-12' }, seed.students, student.id, 2026)?.field, 'birth')
+  assert.equal(validateStudent(student, seed.students, student.id, 2026), null)
+
+  const admitted = { ...seed, students: [...seed.students, student] }
+  const size = admitted.students.filter(row => row.classId === slot.classId).length
+  assert.throws(() => assignRoster({ ...admitted, regulations: { capacity: size } }, slot.classId, [student.id]), /sĩ số/)
+  const roster = assignRoster(admitted, slot.classId, [student.id])
+  const assigned = assignTeacher(roster, { ...slot, teacherId: 'GV01' })
+  const data = saveAccount(assigned, { id: 'TK-CHECKPOINT', username: 'checkpoint', role: 'STUDENT', profileId: student.id }, 'ADMIN')
+  const session = { accountId: 'TK-CHECKPOINT', role: 'STUDENT', profileId: student.id }
+  assert.equal(sessionIdentity(data, session).profile.id, student.id)
+  assert.throws(() => saveTeacherGrades(data, 'GV02', { ...slot, draft: { [student.id]: ['0', '9'] } }), /Phân công/)
+
+  const partial = saveTeacherGrades(data, 'GV01', { ...slot, draft: { [student.id]: ['0', ''] } })
+  assert.deepEqual(partial.marks[markKey(student.id, 'MH01', '1')], [0, null])
+  const complete = saveTeacherGrades(partial, 'GV01', { ...slot, draft: { [student.id]: ['0', '9'] } })
+  assert.equal(studentView(complete, session.profileId, '1').results[0].average, 6)
+  const snapshot = reportDraft(complete, { type: 'subject', term: '1', subjectId: 'MH01' })
+  const saved = JSON.stringify(snapshot)
+  const updated = saveRegulations({ ...complete, reports: [snapshot] }, { ...rules, subjectPass: 10 })
+  assert.equal(JSON.stringify(updated.reports[0]), saved)
+  assert.equal(reportDraft(updated, { type: 'subject', term: '1', subjectId: 'MH01' }).thresholds.subjectPass, 10)
+})
 
 test('roster, teacher assignment, marks and locked account propagate across three roles', () => {
   const student = seed.students.find(row => !row.classId)

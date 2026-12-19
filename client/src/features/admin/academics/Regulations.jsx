@@ -23,7 +23,7 @@ export function Regulations({ data, save }) {
   const errors = regulationErrors(values)
   const classOriginal = find(data.classes, classDraft?.id)
   const classDirty = classDraft && (classDraft.name !== (classOriginal?.name ?? '') || classDraft.level !== (classOriginal?.level ?? gradeLevels[0]))
-  const confirmLeave = useUnsavedChanges(Boolean(changed.length || classDirty), 'Có thay đổi chưa lưu. Rời trang?')
+  const { confirmLeave } = useUnsavedChanges(Boolean(changed.length || classDirty), 'Có thay đổi chưa lưu. Rời trang?')
   const exceeding = data.classes.filter(group => data.students.filter(row => row.classId === group.id).length > (values.capacity || policy.capacity))
 
   function field(key) {
@@ -38,9 +38,10 @@ export function Regulations({ data, save }) {
   }
 
   function beginClass(id) {
-    if (classDirty && !confirmLeave()) return
     const group = find(data.classes, id)
-    setClassDraft({ id, name: group?.name ?? '', level: group?.level ?? gradeLevels[0] })
+    const open = () => setClassDraft({ id, name: group?.name ?? '', level: group?.level ?? gradeLevels[0] })
+    if (classDirty) confirmLeave(open)
+    else open()
   }
 
   return <>
@@ -75,7 +76,7 @@ export function Regulations({ data, save }) {
             {gradeLevels.map(level => <option key={level}>{level}</option>)}
           </SelectField>
           <div className={shared.actions}><Button htmlType="submit" disabled={!classDirty}>Lưu thông tin lớp</Button>
-            <Button onClick={() => { if (!classDirty || confirmLeave()) setClassDraft(null) }}>Hủy</Button></div>
+            <Button onClick={() => setClassDraft(null)}>Hủy</Button></div>
         </form>}
       </Section>
       <Section title="Chương trình học">

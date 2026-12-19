@@ -1,5 +1,7 @@
 # Roadmap hoàn thiện workspace TS SIS
 
+Bản frontend đã qua checkpoint kỹ thuật. Kết quả hardening, giới hạn của dữ liệu demo và các điểm tích hợp nằm trong [Frontend Completion Audit](FRONTEND_COMPLETION_AUDIT.md). Phase 12.2 chờ nhóm duyệt checkpoint Git và các điều kiện backend.
+
 **Tiến độ** · Phase 14.1–14.3 và review Phase 12.1 đã hoàn tất. Phase 12.2–12.6 tiếp tục sau khi duyệt quyết định dữ liệu và xác minh MySQL. Phase 13 là điều kiện mở workspace và API nghiệp vụ trên production. [Bàn giao Phase 14.3](FRONTEND_INTEGRATION_AUDIT.md) · [Database & Backend Audit](../DATABASE_BACKEND_AUDIT.md)
 
 ## Chuẩn đối chiếu từ Admin Workspace

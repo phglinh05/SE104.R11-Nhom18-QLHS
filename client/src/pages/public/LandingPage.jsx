@@ -6,11 +6,11 @@ import styles from './LandingPage.module.css'
 // Outer contour in the PNG coordinate space, clockwise from the crest.
 const externalShield = 'M628 -18 C703 77 847 143 1064 151 C1092 181 1061 245 1174 275 C1190 400 1195 541 1172 650 C1140 910 951 1111 626 1274 C300 1111 112 910 81 650 C58 541 63 400 79 275 C192 245 161 181 189 151 C406 143 553 77 628 -18 Z'
 
-export default function LandingPage({ onOpenAuth }) {
+export default function LandingPage({ onOpenAuth, inert = false }) {
   const { landing, identity, logo, finish } = useBrandEntrance()
 
   return (
-    <div ref={landing} className={styles.landing}>
+    <div ref={landing} className={styles.landing} inert={inert}>
       <div className={styles.introCover} aria-hidden="true" />
       <header className={styles.header}>
         <div className={styles.brand}>
@@ -40,7 +40,7 @@ export default function LandingPage({ onOpenAuth }) {
           className={styles.authButton}
           shape="round"
           onFocus={event => { if (event.currentTarget.matches(':focus-visible')) finish() }}
-          onClick={onOpenAuth && (() => { finish(); onOpenAuth() })}
+          onClick={onOpenAuth && (event => { finish(); onOpenAuth(event.currentTarget) })}
           aria-disabled={onOpenAuth ? undefined : true}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

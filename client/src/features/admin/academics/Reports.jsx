@@ -68,7 +68,11 @@ function ReportBuilder({ type, query, data, save }) {
   const [level, setLevel] = useState(query.get('gradeLevel') ?? '')
   const [draft, setDraft] = useState(null)
   const navigate = useNavigate()
-  useUnsavedChanges(Boolean(draft), 'Báo cáo xem trước chưa được lưu. Rời màn hình?')
+  const { confirmLeave, afterSave } = useUnsavedChanges(Boolean(draft), 'Báo cáo xem trước chưa được lưu. Rời màn hình?')
+  function changeContext(event, setValue) {
+    const { value } = event.target
+    confirmLeave(() => { setDraft(null); setValue(value) })
+  }
   return <>
     <Heading title={reportTitle({ type })} actions={<AcademicLink to="reports">Lịch sử báo cáo</AcademicLink>} />
     <div className={styles.reportBuilder}>
@@ -77,14 +81,14 @@ function ReportBuilder({ type, query, data, save }) {
         setDraft({ ...reportDraft(data, { type, term, subjectId: type === 'subject' ? subjectId : undefined, level }), createdAt: new Date().toISOString() })
       }}>
         <h2>Điều kiện lập</h2>
-        <SelectField label="Học kỳ" value={term} onChange={event => { setDraft(null); setTerm(event.target.value) }}><SemesterOptions /></SelectField>
-        {type === 'subject' && <SelectField label="Môn học" value={subjectId} onChange={event => { setDraft(null); setSubjectId(event.target.value) }}>{data.subjects.filter(row => row.active).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</SelectField>}
-        <SelectField label="Khối" value={level} onChange={event => { setDraft(null); setLevel(event.target.value) }}><option value="">Toàn trường</option>{gradeLevels.map(value => <option key={value}>{value}</option>)}</SelectField>
+        <SelectField label="Học kỳ" value={term} onChange={event => changeContext(event, setTerm)}><SemesterOptions /></SelectField>
+        {type === 'subject' && <SelectField label="Môn học" value={subjectId} onChange={event => changeContext(event, setSubjectId)}>{data.subjects.filter(row => row.active).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</SelectField>}
+        <SelectField label="Khối" value={level} onChange={event => changeContext(event, setLevel)}><option value="">Toàn trường</option>{gradeLevels.map(value => <option key={value}>{value}</option>)}</SelectField>
         <Button htmlType="submit" disabled={type === 'subject' && !subjectId}>Xem trước</Button>
         <Button type="primary" disabled={!draft} onClick={() => {
           const id = newId('BC')
           if (save(current => ({ ...current, reports: [{ ...draft, id }, ...current.reports] }))) {
-            navigate(devWorkspacePath('ADMIN', 'reportDetail', { params: { id } }))
+            afterSave(() => navigate(devWorkspacePath('ADMIN', 'reportDetail', { params: { id } })))
           }
         }}>Lưu báo cáo mới</Button>
       </form>

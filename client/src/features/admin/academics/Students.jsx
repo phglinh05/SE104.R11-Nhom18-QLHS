@@ -31,7 +31,7 @@ function StudentForm({ student, data, save }) {
   const navigate = useNavigate()
   const dirty = Object.keys(blank).some(key => form[key] !== initial[key])
 
-  useUnsavedChanges(dirty, 'Hồ sơ có thay đổi chưa lưu. Rời biểu mẫu?')
+  const { afterSave } = useUnsavedChanges(dirty, 'Hồ sơ có thay đổi chưa lưu. Rời biểu mẫu?')
 
   function submit(event) {
     event.preventDefault()
@@ -50,10 +50,10 @@ function StudentForm({ student, data, save }) {
         ? current.students.map(row => row.id === id ? { ...row, ...values } : row)
         : [...current.students, { ...values, id, classId: '' }] }
     })
-    if (ok) navigate(devWorkspacePath('ADMIN', 'studentDetail', { params: { id } }), {
+    if (ok) afterSave(() => navigate(devWorkspacePath('ADMIN', 'studentDetail', { params: { id } }), {
       replace: true,
       state: { saved: student ? 'edit' : 'admission' },
-    })
+    }))
   }
 
   function field([key, label, type, maxLength]) {

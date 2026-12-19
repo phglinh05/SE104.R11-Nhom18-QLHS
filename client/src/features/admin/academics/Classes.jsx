@@ -113,7 +113,7 @@ function ClassAssignment({ data, save, query }) {
   const [draft, setDraft] = useState([])
   const [feedback, setFeedback] = useState(null)
   const unsaved = draft.length > 0 || checked.length > 0
-  const confirmLeave = useUnsavedChanges(unsaved, 'Danh sách xếp lớp có thay đổi chưa lưu. Rời màn hình?')
+  const { confirmLeave } = useUnsavedChanges(unsaved, 'Danh sách xếp lớp có thay đổi chưa lưu. Rời màn hình?')
 
   const group = find(data.classes, classId)
   const members = data.students.filter(row => row.classId === classId)
@@ -129,11 +129,12 @@ function ClassAssignment({ data, save, query }) {
   }
 
   function changeClass(nextLevel, nextId) {
-    if (draft.length && !confirmLeave()) return
-    setLevel(nextLevel)
-    setClassId(nextId)
-    setDraft([])
-    setFeedback(null)
+    if (nextId === classId && nextLevel === level) return
+    confirmLeave(() => {
+      setLevel(nextLevel)
+      setClassId(nextId)
+      clear()
+    })
   }
 
   function stage() {

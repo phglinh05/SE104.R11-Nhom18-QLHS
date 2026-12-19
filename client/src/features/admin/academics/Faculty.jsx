@@ -149,7 +149,7 @@ function TeacherForm({ teacher, save }) {
   const [name, setName] = useState(teacher?.name ?? '')
   const [email, setEmail] = useState(teacher?.email ?? '')
   const navigate = useNavigate()
-  useUnsavedChanges(name !== (teacher?.name ?? '') || email !== (teacher?.email ?? ''), 'Hồ sơ giáo viên có thay đổi chưa lưu. Rời biểu mẫu?')
+  const { afterSave } = useUnsavedChanges(name !== (teacher?.name ?? '') || email !== (teacher?.email ?? ''), 'Hồ sơ giáo viên có thay đổi chưa lưu. Rời biểu mẫu?')
   return <form className={styles.paperForm} onSubmit={event => {
     event.preventDefault()
     const id = teacher?.id ?? newId('GV')
@@ -158,7 +158,7 @@ function TeacherForm({ teacher, save }) {
       if (current.teachers.some(row => row.id !== id && normalize(row.email) === normalize(email))) throw new Error('Email đã tồn tại.')
       const row = { ...teacher, id, name: name.trim(), email: email.trim() }
       return { ...current, teachers: teacher ? current.teachers.map(item => item.id === id ? row : item) : [...current.teachers, row] }
-    })) navigate(devWorkspacePath('ADMIN', 'teachers', { query: { teacherId: id } }), { replace: true })
+    })) afterSave(() => navigate(devWorkspacePath('ADMIN', 'teachers', { query: { teacherId: id } }), { replace: true }))
   }}>
     <div className={styles.fields}>
       <label className={styles.field}>Họ và tên<Input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>

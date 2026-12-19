@@ -1,5 +1,7 @@
 # Screen Specification
 
+Kết quả kiểm tra gần nhất được ghi tại [Frontend Completion Checkpoint](FRONTEND_COMPLETION_AUDIT.md). Workspace sai vai trò trong dev hiển thị màn hình từ chối truy cập và liên kết về Hub. URL không tồn tại có trạng thái 404 trong giao diện; HTTP status phụ thuộc hosting.
+
 **TS SIS** (Hệ thống thông tin học sinh / Student Information System) là thương hiệu chính thức của đề tài **Quản lý học sinh**. Bản giao diện đã duyệt được đối chiếu qua route đang chạy.
 
 ## Trạng thái
@@ -47,4 +49,4 @@ Ba vai trò **ADMIN, TEACHER và STUDENT** đã được duyệt. Xem [ma trận
 - YC1–YC6 mô tả phạm vi của báo cáo đồ án. Các mã truy vết nằm trong tài liệu kỹ thuật. Workspace demo hỗ trợ in hồ sơ học sinh và in hoặc xuất PDF báo cáo tổng kết. Quy định và Tài khoản khả dụng qua `/dev/admin/regulations` và `/dev/admin/accounts`. Source chưa có API nghiệp vụ hoặc xác thực và phân quyền backend. Ghi nhớ và khôi phục mật khẩu chưa kết nối backend.
 - Quy định dùng chung với tiếp nhận, xếp lớp, hồ sơ lớp, danh mục môn và báo cáo mới. Đổi ngưỡng giữ nguyên báo cáo đã lưu. Tài liệu nêu 9 môn và 2 học kỳ. Demo có 5 môn và SQL có 10 môn. Giao diện sử dụng danh mục hiện hành của kho demo và giữ 2 học kỳ.
 - Tài khoản giáo viên và học sinh lấy thông tin từ hồ sơ liên kết. Tài khoản demo chỉ lưu dữ liệu quản trị và trạng thái khóa. Phân quyền thực tế, cấp mật khẩu, thu hồi phiên khi khóa và đảm bảo duy nhất khi có thao tác đồng thời cần backend.
-- Guard bảo vệ điều hướng nội bộ và tải lại/đóng trang theo trình duyệt. Browser Back/Forward trong SPA chưa được chặn bởi BrowserRouter hiện tại.
+- Data Router dùng `useBlocker` cho liên kết nội bộ, Back/Forward và đăng xuất khi có bản nháp. Chuyển ngữ cảnh biên tập dùng cùng kiểu hộp thoại xác nhận. Refresh và đóng tab dùng `beforeunload`.

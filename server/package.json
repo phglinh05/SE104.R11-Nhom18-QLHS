@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch --env-file=.env index.js",
-    "start": "node --env-file=.env index.js"
+    "start": "node --env-file=.env index.js",
+    "test": "node --test --test-isolation=none test/business.test.js test/mysql.test.js test/transaction.test.js",
+    "db:migrate": "node --env-file=.env mysql/migrate.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
