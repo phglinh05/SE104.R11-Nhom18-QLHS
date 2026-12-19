@@ -1,4 +1,5 @@
 import { accountServices } from './accounts.js'
+import { adminDirectoryServices } from './adminDirectory.js'
 import { administrationServices } from './administration.js'
 import { businessContext } from './foundation.js'
 import { gradeServices } from './grades.js'
@@ -14,5 +15,6 @@ export function createBusinessServices(pool, { clock, fixtureSnapshots = false }
     students: studentServices(run, clock),
     grades: gradeServices(run),
     reports: reportServices(run, { fixtureSnapshots }),
+    directory: adminDirectoryServices(run, clock),
   }
 }

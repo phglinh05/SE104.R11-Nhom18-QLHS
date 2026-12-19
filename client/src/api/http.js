@@ -1,0 +1,92 @@
+import axios from 'axios'
+
+// Client HTTP dùng chung: gắn token đăng nhập (JWT) vào header Authorization.
+// W04 (đăng nhập) gọi setApiToken sau khi POST /api/auth/login thành công.
+const tokenKey = 'ts-sis-api-token'
+const listeners = new Set()
+
+export function getApiToken() {
+  try {
+    return sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setApiToken(token, { remember = false } = {}) {
+  clearApiToken({ silent: true })
+  ;(remember ? localStorage : sessionStorage).setItem(tokenKey, token)
+  listeners.forEach(listener => listener(token))
+}
+
+export function clearApiToken({ silent = false } = {}) {
+  sessionStorage.removeItem(tokenKey)
+  localStorage.removeItem(tokenKey)
+  if (!silent) listeners.forEach(listener => listener(''))
+}
+
+export function onApiTokenChange(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export const http = axios.create({ baseURL: '/api', timeout: 15000 })
+
+http.interceptors.request.use(config => {
+  const token = getApiToken()
+  if (token) config.headers.Authorization = 'Bearer ' + token
+  return config
+})
+
+http.interceptors.response.use(response => response, error => {
+  if (error.response?.status === 401 && getApiToken()) clearApiToken()
+  return Promise.reject(error)
+})
+
+export async function login({ username, password, remember = false }) {
+  const { data } = await http.post('/auth/login', { username, password, remember })
+  setApiToken(data.token, { remember })
+  return data.user
+}
+
+export async function logout() {
+  try {
+    await http.post('/auth/logout')
+  } finally {
+    clearApiToken()
+  }
+}
+
+const messages = {
+  UNAUTHENTICATED: 'Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.',
+  SESSION_EXPIRED: 'Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.',
+  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  ACCOUNT_LOCKED: 'Tài khoản đã bị khóa.',
+  FORBIDDEN: 'Tài khoản không có quyền thực hiện thao tác này.',
+  NOT_FOUND: 'Không tìm thấy dữ liệu. Có thể dữ liệu đã bị thay đổi.',
+  DUPLICATE: 'Dữ liệu bị trùng với bản ghi đã có.',
+  CONFLICT: 'Dữ liệu vừa được người khác thay đổi. Đã tải lại dữ liệu mới, hãy kiểm tra rồi thao tác lại.',
+  PENDING_APPROVAL: 'Chức năng này đang chờ nhóm duyệt quy tắc nghiệp vụ.',
+  RULE_VIOLATION: 'Thao tác vi phạm quy định hiện hành.',
+  INVALID_CONTEXT: 'Lớp, môn hoặc học kỳ không hợp lệ (học kỳ đã chốt, lớp ngừng hoạt động hoặc môn không áp dụng).',
+  INVALID_INPUT: 'Dữ liệu nhập chưa hợp lệ.',
+  TOO_MANY_ATTEMPTS: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau.',
+  DATABASE_FAILURE: 'Máy chủ chưa kết nối được cơ sở dữ liệu.',
+}
+
+const details = {
+  'Admission age is outside current regulations': 'Tuổi học sinh nằm ngoài quy định tiếp nhận.',
+  'Class capacity exceeded': 'Vượt sĩ số tối đa của lớp.',
+  'Minimum age exceeds maximum age': 'Tuổi tối thiểu lớn hơn tuổi tối đa.',
+  'Student identity already exists': 'Đã có học sinh trùng họ tên, ngày sinh và giới tính.',
+  'Cannot disable last active administrator': 'Phải giữ ít nhất một tài khoản quản trị đang hoạt động.',
+  'Student already enrolled in another class this term': 'Học sinh đã được xếp vào lớp khác trong học kỳ này.',
+  'Role and profile do not match': 'Vai trò và hồ sơ liên kết không khớp.',
+  'Teacher is inactive': 'Giáo viên đã ngừng hoạt động.',
+}
+
+export function apiMessage(error) {
+  if (!error?.response) return error?.message && !error.isAxiosError ? error.message : 'Không kết nối được máy chủ.'
+  const { code, message } = error.response.data?.error ?? {}
+  return details[message] ?? messages[code] ?? 'Máy chủ chưa thể xử lý yêu cầu.'
+}

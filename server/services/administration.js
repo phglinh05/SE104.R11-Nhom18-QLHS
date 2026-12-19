@@ -62,13 +62,19 @@ export function administrationServices(run) {
         const slot = { classId, termId, yearId: group.MaNamHoc,
           ...(type === 'teaching' ? { subjectId: id(input.subjectId, 'subject') } : {}) }
         const previous = type === 'teaching' ? await admin.lockTeaching(slot) : await admin.lockHomeroom(classId)
-        if (previous?.MaGiaoVien === teacherId) fail('DUPLICATE', 'Assignment already exists')
-        if (previous || teacherId === null) fail('PENDING_APPROVAL', 'Replacement and unassignment require an effective-date policy')
-        if (!(await admin.findTeacher(teacherId, true))?.HoatDong) fail('INVALID_CONTEXT', 'Expected an active teacher')
-        if (type === 'teaching') {
-          await requireActiveOffering(admin, termId, slot.subjectId)
-          await admin.insertTeaching({ ...slot, teacherId })
-        } else await admin.insertHomeroom({ ...slot, teacherId })
+        if ((previous?.MaGiaoVien ?? null) === teacherId) fail('DUPLICATE', 'Assignment already exists')
+        if (teacherId !== null) {
+          if (!(await admin.findTeacher(teacherId, true))?.HoatDong) fail('INVALID_CONTEXT', 'Expected an active teacher')
+          if (type === 'teaching') await requireActiveOffering(admin, termId, slot.subjectId)
+        }
+        // Thay hoặc gỡ phân công: cập nhật dòng hiện có theo version, nhật ký giữ giáo viên trước/sau.
+        if (previous) {
+          const replace = type === 'teaching' ? admin.replaceTeaching : admin.replaceHomeroom
+          await replace({ ...slot, teacherId, version: previous.PhienBan, actorId: actor.accountId })
+          return { ...slot, teacherId, version: previous.PhienBan + 1 }
+        }
+        if (type === 'teaching') await admin.insertTeaching({ ...slot, teacherId })
+        else await admin.insertHomeroom({ ...slot, teacherId })
         await audit({ resource: type, resourceId: type === 'teaching' ? [classId, termId, slot.subjectId].join(':') : classId,
           action: 'assign', after: { teacherId } })
         return { ...slot, teacherId, version: 1 }
