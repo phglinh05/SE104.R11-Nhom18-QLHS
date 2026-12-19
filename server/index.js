@@ -1,6 +1,15 @@
 import express from 'express'
 import cors from 'cors'
-import pool from './config/db.js'
+import pool, { createDatabasePool } from './config/db.js'
+import { apiRouter } from './http/api.js'
+import { errorHandler } from './http/errors.js'
+import { credentialRepository } from './repositories/credentials.js'
+import { createAuthServices } from './services/auth.js'
+import { createBusinessServices } from './services/index.js'
+
+const authPool = createDatabasePool({ ...process.env, DB_USER: process.env.DB_AUTH_USER, DB_PASSWORD: process.env.DB_AUTH_PASSWORD, DB_POOL_SIZE: '3' })
+const bus = createBusinessServices(pool)
+const auth = createAuthServices({ credentials: credentialRepository(authPool), run: bus.run, secret: process.env.JWT_SECRET })
 
 const app = express()
 app.use(cors())
@@ -16,6 +25,9 @@ app.get('/api/ready', async (req, res) => {
   }
 })
 
+app.use('/api', apiRouter({ bus, auth }))
+app.use(errorHandler)
+
 const PORT = process.env.PORT || 3000
 const server = app.listen(PORT, process.env.HTTP_HOST, async () => {
   console.log(`Server chạy tại http://localhost:${PORT}`)
@@ -28,5 +40,5 @@ const server = app.listen(PORT, process.env.HTTP_HOST, async () => {
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.once(signal, () => server.close(() => { void pool.end() }))
+  process.once(signal, () => server.close(() => { void pool.end(); void authPool.end() }))
 }

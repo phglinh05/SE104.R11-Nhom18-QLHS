@@ -8,6 +8,7 @@ import { studentServices } from './students.js'
 export function createBusinessServices(pool, { clock, fixtureSnapshots = false } = {}) {
   const run = businessContext(pool)
   return {
+    run,
     accounts: accountServices(run),
     administration: administrationServices(run),
     students: studentServices(run, clock),
