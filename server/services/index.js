@@ -5,6 +5,7 @@ import { businessContext } from './foundation.js'
 import { gradeServices } from './grades.js'
 import { reportServices } from './reports.js'
 import { studentServices } from './students.js'
+import { studentPortalServices } from './studentPortal.js'
 
 export function createBusinessServices(pool, { clock, fixtureSnapshots = false } = {}) {
   const run = businessContext(pool)
@@ -13,6 +14,7 @@ export function createBusinessServices(pool, { clock, fixtureSnapshots = false }
     accounts: accountServices(run),
     administration: administrationServices(run),
     students: studentServices(run, clock),
+    studentPortal: studentPortalServices(run),
     grades: gradeServices(run),
     reports: reportServices(run, { fixtureSnapshots }),
     directory: adminDirectoryServices(run, clock),
