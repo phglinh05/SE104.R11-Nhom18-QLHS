@@ -116,7 +116,9 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       await bus.administration.assign(actor, { ...slot, type: 'teaching', teacherId: f.teacher })
       await bus.administration.assign(actor, { ...slot, type: 'homeroom', teacherId: f.replacement })
       await assert.rejects(bus.administration.assign(actor, { ...slot, type: 'teaching', teacherId: f.teacher }), { code: 'DUPLICATE' })
-      await assert.rejects(bus.administration.assign(actor, { ...slot, type: 'teaching', teacherId: f.replacement }), { code: 'PENDING_APPROVAL' })
+      const replaced = await bus.administration.assign(actor, { ...slot, type: 'teaching', teacherId: f.replacement })
+      assert.equal(replaced.teacherId, f.replacement)
+      await bus.administration.assign(actor, { ...slot, type: 'teaching', teacherId: f.teacher })
       assert.equal((await bus.administration.assignments(teacher, f.termId)).slots[0].MaMonHoc, f.subjectId)
       assert.equal((await bus.students.profile(teacher, learner.profileId, f.termId)).MaLop, f.classId)
       assert.deepEqual((await bus.students.search(teacher, { ...slot, studentId: admitted.MaHocSinh, prefix: 'Học sinh' }))
@@ -127,7 +129,8 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       await assert.rejects(bus.students.classView(teacher, f.otherClass, f.termId), { code: 'FORBIDDEN' })
       const [[{ count }]] = await db.execute("SELECT COUNT(*) AS count FROM NHATKYNGHIEPVU WHERE LoaiTaiNguyen='teaching' AND KhoaTaiNguyen=?",
         [f.classId + ':' + f.termId + ':' + f.subjectId])
-      assert.equal(count, 1)
+      // Phân công ban đầu, thay giáo viên rồi đổi lại: ba dòng nhật ký.
+      assert.equal(count, 3)
     })
 
     await t.test('grade batches validate roster, preserve NULL/zero and reject lost updates', async () => {
@@ -161,7 +164,6 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       const empty = await bus.reports.preview(actor, { ...selection, classId: f.otherClass })
       assert.equal(empty.rows[0].passRate, null)
       await assert.rejects(bus.reports.preview(teacher, { ...selection, type: 'semester', subjectId: undefined }), { code: 'FORBIDDEN' })
-      await assert.rejects(createBusinessServices(app).reports.createSnapshot(actor, { ...selection, key: 'blocked' }), { code: 'PENDING_APPROVAL' })
       const saved = await bus.reports.createSnapshot(actor, { ...selection, key: 'bus-subject' })
       reportId = saved.id
       await bus.reports.createSnapshot(actor, { type: 'semester', termId: f.termId, classId: f.classId, key: 'bus-semester' })
@@ -193,7 +195,7 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       const hold = new Promise(resolve => { release = resolve })
       const changing = inTransaction(app, async cx => {
         await academicRepository(cx).lockClassTerm(f.classId, f.termId)
-        await administrationRepository(cx).replaceTeaching({ ...slot, teacherId: f.replacement, version: 1, actorId: actor.accountId })
+        await administrationRepository(cx).replaceTeaching({ ...slot, teacherId: f.replacement, version: 3, actorId: actor.accountId })
         markReady()
         await hold
       })

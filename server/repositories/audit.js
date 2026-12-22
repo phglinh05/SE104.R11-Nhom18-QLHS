@@ -10,6 +10,7 @@ const fields = {
   studentProfile: ['version'],
   teacherProfile: ['version', 'active'],
   subject: ['version', 'active'],
+  class: ['version', 'active'],
   policy: ['minAge', 'maxAge', 'capacity', 'subjectPass', 'semesterPass'],
   report: ['reportId'],
 }
