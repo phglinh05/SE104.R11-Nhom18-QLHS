@@ -7,7 +7,9 @@ import { displayScore } from '../admin/academics/academicData.js'
 import styles from '../admin/academics/Academics.module.css'
 import recordStyles from '../admin/academics/Students.module.css'
 import navigationStyles from '../../styles/navigation.module.css'
+import { useApiToken } from '../../api/useApiToken.js'
 import { allowsStudentQuery, studentView } from './studentData.js'
+import { useServerStudentView } from './serverStudentData.js'
 import studentStyles from './StudentWorkspace.module.css'
 
 const statusLabels = { pass: 'Đạt', fail: 'Chưa đạt', missing: 'Chưa đủ điểm' }
@@ -142,16 +144,24 @@ function Profile({ view, term }) {
 
 const screens = { dashboard: Home, grades: Grades, class: ClassInformation, profile: Profile }
 
+// Có token đăng nhập thì đọc dữ liệu thật từ máy chủ, chưa có thì dùng dữ liệu demo trong trình duyệt.
 export default function StudentWorkspace({ route }) {
   const { data, profile, loadError, refresh } = useOutletContext()
   const { search } = useLocation()
   const navigate = useNavigate()
+  const token = useApiToken()
   const query = new URLSearchParams(search)
-  const term = query.get('semester') === '2' ? '2' : '1'
-  const view = profile ? studentView(data, profile.id, term) : null
+  const requested = ['1', '2'].includes(query.get('semester')) ? query.get('semester') : null
+  const remote = useServerStudentView(Boolean(token), requested)
+  const term = token ? remote.view?.term ?? requested ?? '1' : requested ?? '1'
+  const view = token ? remote.view : profile ? studentView(data, profile.id, term) : null
   const Screen = screens[route.key]
+  const failed = token ? remote.status === 'error' : loadError
   return <div className={styles.workspace}>
-    {loadError ? <ErrorState title="Không đọc được dữ liệu học vụ" onRetry={refresh} /> :
+    {failed ? <ErrorState title="Không đọc được dữ liệu học vụ" description={token ? remote.error : undefined}
+      onRetry={token ? remote.reload : refresh} /> :
+      token && remote.status === 'loading' ? <><Heading title={route.title} />
+        <Alert type="info" showIcon title="Đang tải dữ liệu…" /></> :
       !view ? <><Heading title={route.title} /><EmptyState title="Hồ sơ học sinh không còn khả dụng" /></> :
         !allowsStudentQuery(query, view) ? <><Heading title={route.title} />
           <Alert type="warning" title="Bạn chỉ có thể xem thông tin của mình và lớp hiện tại." /></> :

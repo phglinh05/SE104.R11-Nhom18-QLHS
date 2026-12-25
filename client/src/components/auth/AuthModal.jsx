@@ -9,6 +9,7 @@ const authErrors = {
   INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
   ACCOUNT_LOCKED: 'Tài khoản đã bị khóa.',
   SESSION_EXPIRED: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  TOO_MANY_ATTEMPTS: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.',
   unauthorized: 'Tên đăng nhập hoặc mật khẩu không đúng.',
   forbidden: 'Tài khoản không có quyền đăng nhập.',
   validation: 'Vui lòng kiểm tra thông tin đăng nhập.',

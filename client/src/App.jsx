@@ -1,6 +1,9 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import LandingPage from './pages/public/LandingPage.jsx'
+import { login } from './api/http.js'
+import { takeSessionExpired } from './api/session.js'
+import { workspacePath } from './routes/workspaceRoutes.js'
 
 const AuthModal = lazy(() => import('./components/auth/AuthModal.jsx'))
 
@@ -13,8 +16,17 @@ const DevWorkspaceRoutes = import.meta.env.DEV
   : null
 
 function PublicHome() {
-  const [authOpen, setAuthOpen] = useState(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [sessionError] = useState(() => (takeSessionExpired() || location.state?.sessionError ? 'SESSION_EXPIRED' : undefined))
+  const [authOpen, setAuthOpen] = useState(sessionError ? true : null)
   const authTrigger = useRef(null)
+
+  // Đăng nhập bằng tài khoản thật rồi vào đúng khu làm việc theo vai trò.
+  async function authenticate(values) {
+    const user = await login(values)
+    navigate(workspacePath(user.role, 'dashboard', { dev: import.meta.env.DEV }), { replace: true })
+  }
 
   return (
     <>
@@ -24,7 +36,7 @@ function PublicHome() {
       }} />
       {authOpen !== null && (
         <Suspense fallback={null}>
-          <AuthModal open={authOpen} onClose={() => setAuthOpen(false)}
+          <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} authenticate={authenticate} sessionError={sessionError}
             afterClose={() => authTrigger.current?.focus({ preventScroll: true })} />
         </Suspense>
       )}

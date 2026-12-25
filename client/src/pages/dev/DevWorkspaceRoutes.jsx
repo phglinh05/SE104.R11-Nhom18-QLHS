@@ -9,6 +9,9 @@ import { devRoutes, devWorkspacePath, matchDevWorkspace, workspaceBreadcrumbs, w
 import { SelectField } from '../../features/admin/academics/academicUi.jsx'
 import { eligibleAccounts, useDevIdentity } from './useDevIdentity.js'
 import { accountIdentity, roles } from '../../features/admin/academics/accountData.js'
+import { feId } from '../../features/admin/academics/serverAcademicData.js'
+import { useApiToken } from '../../api/useApiToken.js'
+import { sessionExpired, signOut, useServerUser } from '../../api/session.js'
 
 const AdminDashboard = lazy(() => import('../../features/admin/dashboard/AdminDashboard.jsx'))
 const TeacherWorkspace = lazy(() => import('../../features/teacher/TeacherWorkspace.jsx'))
@@ -17,6 +20,16 @@ const academicMenus = new Set(['students', 'classes', 'teachers', 'subjects', 'g
 const menus = Object.fromEntries(Object.keys(workspaceRoutes).map(role => [
   role, workspaceNavigation(role, devWorkspacePath),
 ]))
+
+// Tài khoản đăng nhập thật (token) dùng chung dạng `principal` với phiên demo.
+function serverIdentity(user, demo) {
+  const kind = user.role === 'STUDENT' ? 'student' : user.role === 'TEACHER' ? 'teacher' : null
+  const profile = kind ? { id: feId(kind, user.profileId) } : undefined
+  return { ...demo, profile, principal: {
+    account: { id: feId('account', user.id), username: user.username, role: user.role, profileId: profile?.id ?? '' },
+    profile, name: user.name ?? user.username,
+  }, login: () => null, logout: signOut }
+}
 
 function WorkspaceLayout({ role, onLogout, identity }) {
   const { pathname } = useLocation()
@@ -51,7 +64,10 @@ function NotFound({ role }) {
 export default function DevWorkspaceRoutes() {
   const navigate = useNavigate()
   const location = useLocation()
-  const identity = useDevIdentity()
+  const token = useApiToken()
+  const server = useServerUser(token)
+  const demoIdentity = useDevIdentity()
+  const identity = token && server.user ? serverIdentity(server.user, demoIdentity) : demoIdentity
   const principal = identity.principal
   const clearSession = identity.logout
 
@@ -63,6 +79,7 @@ export default function DevWorkspaceRoutes() {
   }, [clearSession, location.pathname, location.state, navigate])
 
   function logout() {
+    if (token) return void signOut().finally(() => navigate('/', { replace: true }))
     if (location.pathname === devRoutes.root) return clearSession()
     navigate(devRoutes.root, { replace: true, state: { logout: true } })
   }
@@ -75,6 +92,13 @@ export default function DevWorkspaceRoutes() {
     navigate(target, { replace: true })
     return true
   }
+
+  if (!token && sessionExpired()) return <Navigate to="/" replace state={{ sessionError: 'SESSION_EXPIRED' }} />
+  if (token && server.status === 'loading') return <div role="status" style={{ padding: 'var(--space-32)' }}>Đang tải…</div>
+  if (token && server.status === 'error') return <main style={{ padding: 'var(--space-32)' }}>
+    <Alert type="error" showIcon title="Không đọc được thông tin tài khoản từ máy chủ."
+      action={<><Button onClick={server.retry}>Thử lại</Button> <Button onClick={logout}>Đăng xuất</Button></>} />
+  </main>
 
   const atHub = location.pathname.replace(/\/$/, '') === devRoutes.root
   if (atHub && location.state?.logout) return null
