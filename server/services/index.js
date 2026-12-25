@@ -14,7 +14,7 @@ export function createBusinessServices(pool, { clock, fixtureSnapshots = false }
     accounts: accountServices(run),
     administration: administrationServices(run),
     students: studentServices(run, clock),
-    studentPortal: studentPortalServices(run),
+    studentPortal: studentPortalServices(run, clock),
     grades: gradeServices(run),
     reports: reportServices(run, { fixtureSnapshots }),
     directory: adminDirectoryServices(run, clock),

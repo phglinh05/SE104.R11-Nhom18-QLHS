@@ -64,9 +64,9 @@ test('đăng nhập và các màn học sinh trên MySQL', { skip: !ready }, asy
     assert.equal(results.status, 200)
     assert.equal(results.body.policy.subjectPass, 5)
 
-    const profileView = await call('/students/' + student, { token })
-    assert.equal(profileView.body.account.username, username)
-    assert.equal(profileView.body.currentClass.name, '10A3')
+    assert.equal(dashboard.body.account.username, username)
+    assert.equal(dashboard.body.class.size, 39)
+    assert.equal((await call('/students/' + student, { token })).body.MaHocSinh, student)
 
     const myClass = await call(`/classes/${f.lastClass}?termId=${f.termId}`, { token })
     assert.equal(myClass.status, 200)

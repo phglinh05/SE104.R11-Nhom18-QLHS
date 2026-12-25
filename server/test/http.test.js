@@ -24,8 +24,10 @@ const credentials = {
 const academic = {
   findStudent: async studentId => (studentId === 7 ? { MaHocSinh: 7, HoTen: 'Nguyễn Gia An', GioiTinh: 'Nữ',
     NgaySinh: '2010-03-12', DiaChi: 'TP. HCM', Email: 'hs7@example.test' } : null),
-  enrollmentHistory: async () => [{ MaHocKy: 11, SoKy: 1, NamBatDau: 2026, MaLop: 5, TenLop: '10A1' }],
+  enrollmentHistory: async () => [{ MaHocKy: 11, SoKy: 1, MaNamHoc: 3, NamBatDau: 2026, MaLop: 5, TenLop: '10A1' }],
   findTerm: async termId => (termId === 11 ? { MaHocKy: 11, SoKy: 1, NamBatDau: 2026, DaChot: 0 } : null),
+  findClass: async () => ({ MaLop: 5, TenLop: '10A1', TenKhoi: '10', MaNamHoc: 3 }),
+  roster: async () => [{ MaHocSinh: 7, HoTen: 'Nguyễn Gia An' }, { MaHocSinh: 10, HoTen: 'Trần Minh Anh' }],
   results: async () => [
     { MaMonHoc: 1, TenMonHoc: 'Toán', Diem15Phut: '9.00', Diem1Tiet: '6.00' },
     { MaMonHoc: 2, TenMonHoc: 'Ngữ văn', Diem15Phut: '0.00', Diem1Tiet: '0.00' },
@@ -35,15 +37,18 @@ const academic = {
 const admin = {
   currentPolicy: async () => ({ DiemDatMon: '5.00', DiemDatHocKy: '5.00' }),
   classHomeroom: async () => ({ HoTen: 'Nguyễn Minh An' }),
+  teachingForClass: async () => [{ MaMonHoc: 1, TenMonHoc: 'Toán', HoTen: 'Trần Hồng Hà' }],
   findAccountById: async accountId => {
     const row = accounts.find(item => item.MaTaiKhoan === accountId)
     return row && { ...row, Email: row.TenDangNhap + '@example.test', HoTenAdmin: row.VaiTro === 'ADMIN' ? 'Quản trị' : null }
   },
   findTeacher: async () => null,
 }
+// db giả chỉ phục vụ truy vấn danh sách học kỳ của năm học
+const db = { execute: async () => [[{ MaHocKy: 11, MaNamHoc: 3, SoKy: 1, NgayBatDau: '2026-09-05', NgayKetThuc: '2027-01-15', DaChot: 0 }]] }
 const run = async (actor, allowed, work) => {
   if (!allowed.includes(actor.role)) fail('FORBIDDEN', 'Operation outside role scope')
-  return work({ academic, admin, actor })
+  return work({ academic, admin, actor, db })
 }
 
 async function startServer() {
@@ -51,6 +56,10 @@ async function startServer() {
   const bus = {
     studentPortal: studentPortalServices(run),
     students: {
+      profile: async (actor, studentId) => {
+        if (actor.role === 'STUDENT' && studentId !== actor.profileId) throw new BusinessError('FORBIDDEN', 'Student self access only')
+        return academic.findStudent(studentId)
+      },
       classView: async (actor, classId, termId) => {
         if (actor.role === 'STUDENT' && classId !== 5) throw new BusinessError('FORBIDDEN', 'Class outside enrollment')
         return { group: { MaLop: classId, TenLop: '10A1', TenKhoi: '10', MaNamHoc: 3, MaHocKy: termId }, size: 2,
@@ -195,8 +204,7 @@ test('học sinh chỉ xem dữ liệu của mình; thiếu phiên 401; ID sai 4
     const token = await login('review.hs001')
     const profile = await call('/students/7', { token })
     assert.equal(profile.status, 200)
-    assert.equal(profile.body.currentClass.name, '10A1')
-    assert.equal(profile.body.account.username, 'review.hs001')
+    assert.equal(profile.body.HoTen, 'Nguyễn Gia An')
 
     for (const path of ['/students/8', '/students/8/results?termId=11', '/students/8/terms', '/classes/6?termId=11']) {
       const denied = await call(path, { token })
@@ -209,13 +217,17 @@ test('học sinh chỉ xem dữ liệu của mình; thiếu phiên 401; ID sai 4
 
     const dashboard = await call('/dashboard', { token })
     assert.equal(dashboard.status, 200)
-    assert.equal(dashboard.body.class.homeroom, 'Nguyễn Minh An')
+    assert.equal(dashboard.body.student.birth, '2010-03-12')
+    assert.deepEqual(dashboard.body.account, { username: 'review.hs001', email: 'review.hs001@example.test' })
+    assert.deepEqual(dashboard.body.class, { id: 5, name: '10A1', level: '10', size: 2, homeroom: 'Nguyễn Minh An',
+      teachers: [{ subjectId: 1, subject: 'Toán', teacher: 'Trần Hồng Hà' }] })
     assert.deepEqual(dashboard.body.progress, { total: 3, complete: 2, entered: 3 })
+    assert.deepEqual(dashboard.body.termProgress, [{ termId: 11, number: 1, total: 3, complete: 2, entered: 3 }])
+    assert.equal((await call('/dashboard?termId=x', { token })).status, 400)
 
     const myClass = await call('/classes/5?termId=11', { token })
     assert.equal(myClass.status, 200)
     assert.equal(myClass.body.size, 2)
-    assert.equal(myClass.body.teachers[0].teacher, 'Trần Hồng Hà')
 
     const adminToken = await login('quantri')
     assert.equal((await call('/dashboard', { token: adminToken })).status, 403)
