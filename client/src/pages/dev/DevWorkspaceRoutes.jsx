@@ -94,6 +94,8 @@ export default function DevWorkspaceRoutes() {
   }
 
   if (!token && sessionExpired()) return <Navigate to="/" replace state={{ sessionError: 'SESSION_EXPIRED' }} />
+  // Bản build không có tài khoản thử: chưa đăng nhập thì về trang chủ để đăng nhập
+  if (!token && !devRoutes.root) return <Navigate to="/" replace />
   if (token && server.status === 'loading') return <div role="status" style={{ padding: 'var(--space-32)' }}>Đang tải…</div>
   if (token && server.status === 'error') return <main style={{ padding: 'var(--space-32)' }}>
     <Alert type="error" showIcon title="Không đọc được thông tin tài khoản từ máy chủ."
@@ -103,7 +105,7 @@ export default function DevWorkspaceRoutes() {
   const atHub = location.pathname.replace(/\/$/, '') === devRoutes.root
   if (atHub && location.state?.logout) return null
   if (atHub) return <DeveloperHub identity={identity} onLogin={login} onLogout={logout} />
-  if (!principal) return <Navigate to={devRoutes.root} replace state={{ requested: {
+  if (!principal) return <Navigate to={devRoutes.root || '/'} replace state={{ requested: {
     pathname: location.pathname, search: location.search, hash: location.hash,
   } }} />
 
@@ -115,7 +117,7 @@ export default function DevWorkspaceRoutes() {
           ? <WorkspaceLayout role={role} onLogout={logout} identity={identity} />
           : <main style={{ padding: 'var(--space-32)' }}>
             <PageHeader title="Không có quyền truy cập" />
-            <Link to={devRoutes.root}>Về Developer Resource Hub</Link>
+            <Link to={devRoutes.root || '/'}>{devRoutes.root ? 'Về Developer Resource Hub' : 'Về trang chủ'}</Link>
           </main>}>
           <Route index element={<WorkspaceIndex role={role} />} />
           {records.map(route => {

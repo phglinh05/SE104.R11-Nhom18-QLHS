@@ -11,9 +11,23 @@ const ComponentGallery = import.meta.env.DEV
   ? lazy(() => import('./pages/dev/ComponentGallery.jsx'))
   : null
 
-const DevWorkspaceRoutes = import.meta.env.DEV
-  ? lazy(() => import('./pages/dev/DevWorkspaceRoutes.jsx'))
-  : null
+const DevWorkspaceRoutes = lazy(() => import('./pages/dev/DevWorkspaceRoutes.jsx'))
+const workspaceRoles = ['admin', 'teacher', 'student']
+const loading = <div role="status">Đang tải…</div>
+
+function NotFoundPage() {
+  return <main style={{ padding: 'var(--space-32)' }}>
+    <h1>Không tìm thấy trang</h1>
+    <Link to="/">Về trang chủ</Link>
+  </main>
+}
+
+// Bản build: /admin, /teacher, /student vào workspace theo phiên đăng nhập thật, đường dẫn khác báo không tìm thấy.
+function ProductionWorkspace() {
+  const { pathname } = useLocation()
+  if (!workspaceRoles.includes(pathname.split('/')[1])) return <NotFoundPage />
+  return <Suspense fallback={loading}><DevWorkspaceRoutes /></Suspense>
+}
 
 function PublicHome() {
   const location = useLocation()
@@ -48,24 +62,19 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<PublicHome />} />
-      {import.meta.env.DEV && (
+      {import.meta.env.DEV ? (
         <>
           <Route
             path="/dev/components"
-            element={<Suspense fallback={<div role="status">Đang tải…</div>}><ComponentGallery /></Suspense>}
+            element={<Suspense fallback={loading}><ComponentGallery /></Suspense>}
           />
           <Route
             path="/dev/*"
-            element={<Suspense fallback={<div role="status">Đang tải…</div>}><DevWorkspaceRoutes /></Suspense>}
+            element={<Suspense fallback={loading}><DevWorkspaceRoutes /></Suspense>}
           />
+          <Route path="*" element={<NotFoundPage />} />
         </>
-      )}
-      <Route path="*" element={
-        <main style={{ padding: 'var(--space-32)' }}>
-          <h1>Không tìm thấy trang</h1>
-          <Link to="/">Về trang chủ</Link>
-        </main>
-      } />
+      ) : <Route path="*" element={<ProductionWorkspace />} />}
     </Routes>
   )
 }
