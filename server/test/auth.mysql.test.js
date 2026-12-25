@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import express from 'express'
 import bcrypt from 'bcryptjs'
+import { randomUUID } from 'node:crypto'
 import { createDatabasePool } from '../config/db.js'
 import { apiRouter } from '../http/api.js'
 import { errorHandler } from '../http/errors.js'
@@ -40,12 +41,13 @@ test('đăng nhập và các màn học sinh trên MySQL', { skip: !ready }, asy
       grades: [{ studentId: student, shortScore: '9.00', periodScore: '6.00' }, { studentId: other, shortScore: '0.00', periodScore: null }] })
 
     const username = 'e2e-hs-' + f.year
+    const testPassword = randomUUID()
     const [[profile]] = await db.query('SELECT Email FROM HOCSINH WHERE MaHocSinh=?', [student])
     const [inserted] = await db.execute(`INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaHocSinh,BiKhoa,PasswordHash)
-      VALUES (?,?,'STUDENT',?,0,?)`, [username, profile.Email, student, await bcrypt.hash('MatKhauThu-123', 4)])
+      VALUES (?,?,'STUDENT',?,0,?)`, [username, profile.Email, student, await bcrypt.hash(testPassword, 4)])
 
-    assert.equal((await call('/auth/login', { method: 'POST', body: { username, password: 'sai-mat-khau' } })).status, 401)
-    const login = await call('/auth/login', { method: 'POST', body: { username, password: 'MatKhauThu-123' } })
+    assert.equal((await call('/auth/login', { method: 'POST', body: { username, password: randomUUID() } })).status, 401)
+    const login = await call('/auth/login', { method: 'POST', body: { username, password: testPassword } })
     assert.equal(login.status, 200)
     assert.deepEqual(login.body.user, { id: inserted.insertId, role: 'STUDENT', profileId: student })
     const token = login.body.token
@@ -79,7 +81,7 @@ test('đăng nhập và các màn học sinh trên MySQL', { skip: !ready }, asy
     const locked = await call('/auth/me', { token })
     assert.equal(locked.status, 401)
     assert.equal(locked.body.error.code, 'SESSION_EXPIRED')
-    const relogin = await call('/auth/login', { method: 'POST', body: { username, password: 'MatKhauThu-123' } })
+    const relogin = await call('/auth/login', { method: 'POST', body: { username, password: testPassword } })
     assert.equal(relogin.body.error.code, 'ACCOUNT_LOCKED')
   } finally {
     server.close()

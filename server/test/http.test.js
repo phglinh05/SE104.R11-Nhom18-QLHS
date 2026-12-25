@@ -2,13 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import express from 'express'
 import bcrypt from 'bcryptjs'
+import { randomUUID } from 'node:crypto'
 import { apiRouter } from '../http/api.js'
 import { errorHandler } from '../http/errors.js'
 import { createAuthServices } from '../services/auth.js'
 import { BusinessError, fail } from '../services/foundation.js'
 import { studentPortalServices } from '../services/studentPortal.js'
 
-const hash = bcrypt.hashSync('dung-mat-khau', 4)
+// Mật khẩu thử sinh ngẫu nhiên mỗi lần chạy test
+const goodPassword = randomUUID()
+const wrongPassword = randomUUID()
+const hash = bcrypt.hashSync(goodPassword, 4)
 const accounts = [
   { MaTaiKhoan: 1, TenDangNhap: 'quantri', VaiTro: 'ADMIN', MaHocSinh: null, MaGiaoVien: null, BiKhoa: 0, PasswordHash: hash },
   { MaTaiKhoan: 2, TenDangNhap: 'review.hs001', VaiTro: 'STUDENT', MaHocSinh: 7, MaGiaoVien: null, BiKhoa: 0, PasswordHash: hash },
@@ -84,7 +88,7 @@ async function startServer() {
     return { status: response.status, body: text ? JSON.parse(text) : null }
   }
   async function login(username) {
-    const result = await call('/auth/login', { method: 'POST', body: { username, password: 'dung-mat-khau' } })
+    const result = await call('/auth/login', { method: 'POST', body: { username, password: goodPassword } })
     assert.equal(result.status, 200)
     return result.body.token
   }
@@ -99,12 +103,12 @@ test('đăng nhập: thiếu trường, sai mật khẩu, không tồn tại, ch
     assert.equal(empty.body.error.code, 'INVALID_INPUT')
     assert.ok(empty.body.error.fields.username && empty.body.error.fields.password)
 
-    for (const [username, password] of [['quantri', 'sai'], ['khongco', 'dung-mat-khau'], ['chuacap', 'dung-mat-khau']]) {
+    for (const [username, password] of [['quantri', wrongPassword], ['khongco', goodPassword], ['chuacap', goodPassword]]) {
       const result = await call('/auth/login', { method: 'POST', body: { username, password } })
       assert.equal(result.status, 401)
       assert.equal(result.body.error.code, 'INVALID_CREDENTIALS')
     }
-    const locked = await call('/auth/login', { method: 'POST', body: { username: 'bikhoa', password: 'dung-mat-khau' } })
+    const locked = await call('/auth/login', { method: 'POST', body: { username: 'bikhoa', password: goodPassword } })
     assert.equal(locked.status, 403)
     assert.equal(locked.body.error.code, 'ACCOUNT_LOCKED')
 
@@ -118,7 +122,7 @@ test('đăng nhập: thiếu trường, sai mật khẩu, không tồn tại, ch
 test('đăng nhập đúng 3 vai trò, /me, đăng xuất thu hồi phiên, không trả hash', async () => {
   const { server, call, login } = await startServer()
   try {
-    const ok = await call('/auth/login', { method: 'POST', body: { username: ' Review.HS001 ', password: 'dung-mat-khau' } })
+    const ok = await call('/auth/login', { method: 'POST', body: { username: ' Review.HS001 ', password: goodPassword } })
     assert.equal(ok.status, 200)
     assert.deepEqual(ok.body.user, { id: 2, role: 'STUDENT', profileId: 7 })
     assert.ok(!JSON.stringify(ok.body).includes('$2'))
@@ -165,9 +169,9 @@ test('sai quá 5 lần thì trả 429', async () => {
   const { server, call } = await startServer()
   try {
     for (let i = 0; i < 5; i++) {
-      assert.equal((await call('/auth/login', { method: 'POST', body: { username: 'quantri', password: 'sai' } })).status, 401)
+      assert.equal((await call('/auth/login', { method: 'POST', body: { username: 'quantri', password: wrongPassword } })).status, 401)
     }
-    const blocked = await call('/auth/login', { method: 'POST', body: { username: 'quantri', password: 'dung-mat-khau' } })
+    const blocked = await call('/auth/login', { method: 'POST', body: { username: 'quantri', password: goodPassword } })
     assert.equal(blocked.status, 429)
     assert.equal(blocked.body.error.code, 'TOO_MANY_ATTEMPTS')
   } finally {
