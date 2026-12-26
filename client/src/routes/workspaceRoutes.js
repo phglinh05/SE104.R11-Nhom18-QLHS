@@ -81,7 +81,11 @@ export const workspaceRoutes = Object.fromEntries(
   ]),
 )
 
-export const devRoutes = { root: '/dev', adminLegacy: '/dev/admin-dashboard' }
+// Bản build mở workspace ngay tại /admin, /teacher, /student; khi chạy dev giữ tiền tố /dev.
+const production = Boolean(import.meta.env?.PROD)
+export const devRoutes = production
+  ? { root: '', adminLegacy: '/admin-dashboard' }
+  : { root: '/dev', adminLegacy: '/dev/admin-dashboard' }
 
 const devPatterns = Object.fromEntries(Object.entries(workspaceRoutes).map(([role, routes]) => [
   role,
