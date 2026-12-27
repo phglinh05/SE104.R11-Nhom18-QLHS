@@ -155,6 +155,30 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       assert.equal(partial.semester, null)
     })
 
+    await t.test('teacher workspace chỉ trả lớp, học sinh, môn và điểm trong phạm vi phân công', async () => {
+      const portal = createBusinessServices(app, { clock: () => f.year + '-10-01' }).teacherPortal
+      const mine = await portal.workspace(teacher)
+      const term = mine.terms.find(row => row.id === f.termId)
+      assert.equal(mine.teacher.id, f.teacher)
+      assert.equal(mine.currentTermId, f.termId)
+      assert.deepEqual(term.classes.map(row => row.id), [f.classId])
+      assert.deepEqual(term.students.map(row => row.id).sort(), [learner.profileId, admitted.MaHocSinh].sort())
+      assert.deepEqual(term.gradebooks, [{ classId: f.classId, subjectId: f.subjectId, version: gradeVersion }])
+      assert.deepEqual(term.grades.find(row => row.studentId === learner.profileId),
+        { classId: f.classId, subjectId: f.subjectId, studentId: learner.profileId, shortScore: '0.00', periodScore: '9.00' })
+      assert.equal(term.grades.find(row => row.studentId === admitted.MaHocSinh).periodScore, null)
+      // replacement là chủ nhiệm: xem được điểm nhưng không có phân công giảng dạy
+      const homeroom = (await portal.workspace(replacement)).terms.find(row => row.id === f.termId)
+      assert.deepEqual(homeroom.classes.map(row => row.homeroomTeacherId), [f.replacement])
+      assert.equal(homeroom.grades.length, 2)
+      assert.ok(homeroom.teaching.every(row => row.teacherId !== f.replacement))
+      assert.equal((await portal.workspace(teacher)).terms.find(row => row.id === f.term2).classes.length, 0)
+      const text = JSON.stringify(mine)
+      for (const field of ['address', 'birth', 'NgaySinh', 'DiaChi']) assert.equal(text.includes(field), false)
+      await assert.rejects(portal.workspace(learner), { code: 'FORBIDDEN' })
+      await assert.rejects(portal.workspace(actor), { code: 'FORBIDDEN' })
+    })
+
     await t.test('provisional reports and isolated snapshots preserve prior results and scope', async () => {
       const selection = { type: 'subject', termId: f.termId, subjectId: f.subjectId, classId: f.classId }
       const preview = await bus.reports.preview(teacher, selection)

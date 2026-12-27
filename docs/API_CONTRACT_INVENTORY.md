@@ -89,3 +89,13 @@ In có thể dùng cùng DTO phạm vi cho HTML. Chốt ở 12.4 xem cần giữ
 - Điểm nhập nhận chuỗi thập phân chuẩn tối đa hai chữ số lẻ hoặc `null`. Điểm 0 được giữ riêng. Điểm trung bình dùng phân số chính xác. Kết quả thiếu dữ liệu chưa đủ điều kiện tổng hợp. Preview hiện dùng ngưỡng trên giá trị chính xác và lớp rỗng có tỷ lệ `null`.
 - Chờ duyệt quy tắc làm tròn và phân loại chính thức, danh mục môn chính thức, chuyển lớp giữa kỳ, thay/gỡ phân công theo ngày hiệu lực và quyền lịch sử của giáo viên. Vòng đời mật khẩu, kích hoạt, đổi vai trò/liên kết và thu hồi phiên thuộc công việc xác thực tiếp theo.
 - Kiểm thử tích hợp chạy qua MySQL biệt lập bằng `npm.cmd test --prefix server` với biến môi trường test đã nạp. Ca hai Admin khóa đồng thời cần `TS_BUS_EMPTY_ACCOUNTS_TEST=1` và bảng tài khoản trống trên instance test mới. SQL migration hiện có giữ nguyên byte, `.gitattributes` quy định checkout LF cho các migration.
+
+## Hợp đồng đã triển khai cho Giáo viên và service điểm chung (W14–W17)
+
+| Endpoint | Request → response | Quyền | Ghi chú |
+|---|---|---|---|
+| GET `/api/teacher/workspace` | Không có tham số → `teacher, account, year, currentTermId, policy, terms[]`. Mỗi kỳ có `classes, students, subjects, teaching, gradebooks, grades, reports` | T | Danh tính lấy từ phiên. Điểm chỉ gồm môn được dạy và mọi môn của lớp chủ nhiệm. Kỳ đã chốt trả `closed: true` và danh sách rỗng |
+| GET `/api/classes/:id/gradebook` | `termId, subjectId` → `version, rows[]` | A, T theo phân công hoặc chủ nhiệm | `average` là phân số `{ numerator, denominator }`, `null` khi thiếu điểm |
+| PATCH `/api/classes/:id/gradebook` | `termId, subjectId, version, entries[{ studentId, shortScore, periodScore }]` → `gradebookId, version` | A, T chỉ slot được phân công giảng dạy | Điểm là chuỗi thập phân 0–10, tối đa 2 chữ số lẻ, hoặc `null`. `version: 0` khi chưa có bảng điểm. 400 điểm sai, 403 mất phân công, 409 lệch version, 422 học sinh ngoài lớp hoặc kỳ đã chốt. Sai một dòng thì không lưu dòng nào |
+
+Công thức dùng chung nằm ở `server/services/results.js`: `subjectAverage` = (15 phút + 2 × 1 tiết) / 3, `semesterAverage` = trung bình cộng các môn có `TinhVaoTongKet = 1`, thiếu một môn thì `null`. Admin, Giáo viên và Học sinh đều gọi hai hàm này, không viết lại công thức.

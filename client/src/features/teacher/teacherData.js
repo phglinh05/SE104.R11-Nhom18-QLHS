@@ -12,7 +12,7 @@ export function teacherScope(data, teacherId, term) {
     const subject = find(data.subjects, subjectId)
     if (!group || !subject) continue
     classIds.add(classId)
-    slots.push({ key, group, subject, term, writable: subject.active })
+    slots.push({ key, group, subject, term, writable: subject.active && group.active !== false })
   }
   for (const group of homerooms) {
     for (const subject of data.subjects) {
