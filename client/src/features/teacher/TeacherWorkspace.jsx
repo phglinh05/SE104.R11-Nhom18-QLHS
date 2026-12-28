@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import { EmptyState, ErrorState } from '../../components/common'
@@ -6,6 +6,7 @@ import { devWorkspacePath } from '../../routes/workspaceRoutes.js'
 import { accountsOf } from '../admin/academics/accountData.js'
 import { AcademicLedger, AcademicToolbar, Heading, SearchField, SelectField, SemesterField } from '../admin/academics/academicUi.jsx'
 import { currentRules, displayScore, find, markKey, normalize, reportDraft, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { feId } from '../admin/academics/serverAcademicData.js'
 import { GradeGrid } from '../admin/academics/Gradebook.jsx'
 import { useUnsavedChanges } from '../admin/academics/useUnsavedChanges.js'
 import styles from '../admin/academics/Academics.module.css'
@@ -15,6 +16,8 @@ import navigationStyles from '../../styles/navigation.module.css'
 import { createReportDocument } from '../admin/dashboard/adminReportPdf.js'
 import ReportPreviewModal from '../reports/ReportPreviewModal.jsx'
 import { reportColumns, reportTableRows } from '../reports/reportPresentation.js'
+import { useApiToken } from '../../api/useApiToken.js'
+import { toTeacherData, useServerTeacher } from './serverTeacherData.js'
 import { saveTeacherGrades, teacherReportRows, teacherScope } from './teacherData.js'
 
 const stateLabels = { empty: 'Chưa nhập', partial: 'Chưa đủ điểm', complete: 'Đã đủ điểm' }
@@ -145,14 +148,14 @@ function Classes({ data, scope, term, setTerm, query }) {
         <BoardTable slots={slots} term={term} />
         {homeroom && <AcademicToolbar actions={<TeacherLink to="reports" query={{ semester: term, classId: selected.id }}>Xem kết quả học kỳ của lớp</TeacherLink>} />}
       </section>
-      {scope.homerooms.includes(selected) && <section className={styles.dataSurface}>
+      <section className={styles.dataSurface}>
         <AcademicToolbar><h2>Giáo viên bộ môn</h2></AcademicToolbar>
         <AcademicLedger rowKey="id" dataSource={data.subjects.filter(subject => data.assignments[slotKey(selected.id, subject.id, term)])}
           pagination={pagination} columns={[
             { title: 'Môn học', dataIndex: 'name' },
             { title: 'Giáo viên', render: (_, subject) => find(data.teachers, data.assignments[slotKey(selected.id, subject.id, term)])?.name ?? '—' },
           ]} />
-      </section>}
+      </section>
     </>}
   </>
 }
@@ -365,15 +368,22 @@ function Profile({ data, profile, scope, term, setTerm }) {
 const screens = { dashboard: Overview, classes: Classes, students: Students, grades: Grades, reports: Reports, profile: Profile }
 
 function TeacherScreen({ route, identity, search }) {
-  const { data, profile } = identity
+  const { profile, remote } = identity
   const query = new URLSearchParams(search)
-  const [term, setTerm] = useState(query.get('semester') === '2' ? '2' : '1')
+  const [term, setTerm] = useState(['1', '2'].includes(query.get('semester')) ? query.get('semester') : remote?.currentTerm ?? '1')
   const [error, setError] = useState('')
+  const alertRef = useRef(null)
+  // Lưới điểm nằm cuối trang nên cuộn tới thông báo lỗi để người nhập thấy ngay.
+  useEffect(() => {
+    if (error) alertRef.current?.scrollIntoView({ block: 'center' })
+  }, [error])
+  const dto = remote?.dto
+  const data = useMemo(() => dto ? toTeacherData(dto, term) : identity.data, [dto, term, identity.data])
   const Screen = screens[route.key]
   const scope = teacherScope(data, profile.id, term)
-  function save(update) {
+  async function save(update) {
     try {
-      identity.save(update)
+      await (remote ? remote.save(term, update) : identity.save(update))
       setError('')
       return true
     } catch (problem) {
@@ -382,16 +392,23 @@ function TeacherScreen({ route, identity, search }) {
     }
   }
   return <>
-    {error && <Alert type="error" title={error} closable onClose={() => setError('')} />}
+    {error && <div ref={alertRef}><Alert type="error" title={error} closable onClose={() => setError('')} /></div>}
+    {data.closed && <Alert type="info" showIcon title={`Học kỳ ${term} đã chốt. Quyền xem dữ liệu kỳ đã chốt đang chờ nhóm duyệt.`} />}
     <Screen data={data} profile={profile} scope={scope} term={term} setTerm={setTerm} query={query} save={save} />
   </>
 }
 
+// Có token đăng nhập thì đọc và lưu dữ liệu thật qua máy chủ, chưa có thì dùng dữ liệu demo trong trình duyệt.
 export default function TeacherWorkspace({ route }) {
-  const identity = useOutletContext()
+  const demo = useOutletContext()
   const { search, pathname } = useLocation()
+  const token = useApiToken()
+  const remote = useServerTeacher(Boolean(token), pathname + search)
+  const identity = !token ? demo : { profile: remote.dto && { ...remote.dto.teacher, id: feId('teacher', remote.dto.teacher.id) }, remote,
+    loadError: remote.status === 'error', refresh: remote.reload }
   return <div className={styles.workspace}>
-    {identity.loadError ? <ErrorState title="Không đọc được dữ liệu học vụ" onRetry={identity.refresh} /> :
+    {identity.loadError ? <ErrorState title="Không đọc được dữ liệu học vụ" description={token ? remote.error : undefined} onRetry={identity.refresh} /> :
+      token && remote.status === 'loading' ? <><Heading title={route.title} /><Alert type="info" showIcon title="Đang tải dữ liệu…" /></> :
       identity.profile ? <TeacherScreen key={identity.profile.id + pathname + search} route={route} identity={identity} search={search} /> :
         <><Heading title={route.title} /><EmptyState title="Hồ sơ giáo viên không còn khả dụng" /></>}
   </div>

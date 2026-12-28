@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SelectField, SemesterOptions, SearchField } from './academicUi.jsx'
 import { boardStatus, checkGradeDraft, displayScore, find, gradeLevels, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
@@ -10,7 +10,13 @@ const statusLabels = { empty: 'Chưa nhập', partial: 'Chưa đủ điểm', co
 
 export function GradeGrid({ data, save, rows, classId, subjectId, term, editing, status, draft, setDraft, search = '', write = saveGradeboard, renderStudent }) {
   const [feedback, setFeedback] = useState('')
+  const [saving, setSaving] = useState(false)
   const baseline = useRef({})
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const cellKey = row => markKey(row.id, subjectId, term)
   const pair = row => (draft[row.id] ?? data.marks[cellKey(row)]?.map(value => value == null ? '' : String(value)) ?? ['', ''])
   const visible = rows.filter(row => (status !== 'incomplete' || subjectAverage(data.marks[cellKey(row)]) == null) &&
@@ -19,12 +25,16 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
   const dirty = Object.keys(draft).length > 0
   const invalid = Object.values(draft).some(values => values.map(toScore).some(value => value !== null && !validScore(value)))
 
-  function submit() {
+  // `save` có thể trả về Promise (chờ máy chủ). Chỉ bỏ bản nháp khi đã lưu thành công.
+  async function submit() {
     const batch = { classId, subjectId, term, draft }
-    const ok = save(current => {
+    setSaving(true)
+    const ok = await save(current => {
       checkGradeDraft(current, batch, baseline.current)
       return write(current, batch)
     })
+    if (!mounted.current) return
+    setSaving(false)
     if (ok) { setDraft({}); setFeedback('Đã lưu bảng điểm.') }
   }
 
@@ -39,8 +49,8 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
 
   return <>
     <div className={styles.context}><strong>{completed}/{rows.length} học sinh đủ điểm</strong>
-      <span className={dirty ? styles.pending : undefined} aria-live="polite">{dirty ? 'Có thay đổi chưa lưu' : feedback || 'Điểm từ 0 đến 10'}</span></div>
-    {invalid && <Alert title="Kiểm tra các ô điểm được đánh dấu. Điểm hợp lệ từ 0 đến 10." type="error" />}
+      <span className={dirty ? styles.pending : undefined} aria-live="polite">{saving ? 'Đang lưu…' : dirty ? 'Có thay đổi chưa lưu' : feedback || 'Điểm từ 0 đến 10'}</span></div>
+    {invalid && <Alert title="Kiểm tra các ô điểm được đánh dấu. Điểm hợp lệ từ 0 đến 10, tối đa 2 chữ số thập phân." type="error" />}
     {visible.length ? <div className={styles.gradeGrid}><AcademicGrid label="Lưới điểm học sinh">
       <thead><tr><th scope="col">STT</th><th scope="col">Mã học sinh</th><th scope="col">Họ và tên</th>{scoreLabels.map(label => <th key={label} scope="col" className={styles.numeric}>{label}</th>)}<th scope="col" className={styles.resultCell}>TBM</th></tr></thead>
         <tbody>{visible.map((row, index) => {
@@ -50,7 +60,7 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
               const score = toScore(value)
               return <td className={styles.numeric} key={scoreLabels[column]}>{editing ? <input
                 aria-label={row.name + ' · ' + scoreLabels[column]} aria-invalid={score !== null && !validScore(score)}
-                data-cell={index + '-' + column} inputMode="decimal" value={value}
+                data-cell={index + '-' + column} inputMode="decimal" value={value} readOnly={saving}
                 onKeyDown={event => move(event, index, column)}
                 onChange={event => {
                   const next = values.map((item, cell) => cell === column ? event.target.value : item)
@@ -66,8 +76,8 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
           </tr>
         })}</tbody>
     </AcademicGrid></div> : <NoResults>Không có học sinh trong danh sách này</NoResults>}
-    {editing && <div className={styles.gridActions}><Button type="primary" disabled={!dirty || invalid} onClick={submit}>Lưu bảng điểm</Button>
-      <Button disabled={!dirty} onClick={() => setDraft({})}>Hủy thay đổi</Button></div>}
+    {editing && <div className={styles.gridActions}><Button type="primary" disabled={!dirty || invalid} loading={saving} onClick={submit}>Lưu bảng điểm</Button>
+      <Button disabled={!dirty || saving} onClick={() => setDraft({})}>Hủy thay đổi</Button></div>}
   </>
 }
 

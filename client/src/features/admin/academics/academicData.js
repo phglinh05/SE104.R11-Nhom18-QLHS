@@ -115,7 +115,7 @@ export function saveSubject(data, { id, name, active }) {
 
 export function parseScore(raw) {
   const value = raw?.trim() ?? ''
-  return value === '' ? null : /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(',', '.')) : NaN
+  return value === '' ? null : /^\d+(?:[.,]\d{1,2})?$/.test(value) ? Number(value.replace(',', '.')) : NaN
 }
 
 export function boardStatus(marks) {
@@ -131,7 +131,7 @@ export function saveGradeboard(data, { classId, subjectId, term, draft }) {
   for (const [studentId, raw] of Object.entries(draft)) {
     if (find(data.students, studentId)?.classId !== classId) throw new Error('Thành viên lớp đã thay đổi.')
     const values = raw.map(parseScore)
-    if (values.length !== 2 || values.some(value => value !== null && !validScore(value))) throw new Error('Điểm phải từ 0 đến 10.')
+    if (values.length !== 2 || values.some(value => value !== null && !validScore(value))) throw new Error('Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.')
     marks[markKey(studentId, subjectId, term)] = values
   }
   return { ...data, marks }
@@ -154,10 +154,11 @@ export function checkGradeDraft(data, { draft, subjectId, term }, baseline) {
 }
 
 export function semesterResult(data, studentId, term, policy = currentRules(data)) {
-  const averages = data.subjects.filter(subject => subject.active)
+  const averages = data.subjects.filter(subject => subject.counted ?? subject.active)
     .map(subject => subjectAverage(data.marks[markKey(studentId, subject.id, term)]))
   if (!averages.length || averages.some(score => score == null)) return { average: null, pass: false }
-  const average = averages.reduce((sum, score) => sum + score, 0) / averages.length
+  // Cộng theo đơn vị 1/300 (giống BUS) để điểm đúng bằng ngưỡng không bị lệch do số thực.
+  const average = averages.reduce((sum, score) => sum + Math.round(score * 300), 0) / (300 * averages.length)
   return { average, pass: average >= policy.semesterPass && averages.every(score => score >= policy.subjectPass) }
 }
 
