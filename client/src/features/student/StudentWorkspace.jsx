@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-d
 import { Alert } from 'antd'
 import { EmptyState, ErrorState } from '../../components/common'
 import { devWorkspacePath } from '../../routes/workspaceRoutes.js'
-import { AcademicLedger, AcademicToolbar, Heading, SemesterField } from '../admin/academics/academicUi.jsx'
+import { AcademicLedger, AcademicToolbar, Heading, SelectField, SemesterField } from '../admin/academics/academicUi.jsx'
 import { displayScore } from '../admin/academics/academicData.js'
 import styles from '../admin/academics/Academics.module.css'
 import recordStyles from '../admin/academics/Students.module.css'
@@ -15,15 +15,34 @@ import studentStyles from './StudentWorkspace.module.css'
 const statusLabels = { pass: 'Đạt', fail: 'Chưa đạt', missing: 'Chưa đủ điểm' }
 const pagination = { pageSize: 10, hideOnSinglePage: true }
 const currentClass = group => group?.name ?? 'Chưa xếp lớp'
-const semesterStatus = view => !view.results.length ? 'Chưa có môn áp dụng' :
+const homeroomOf = group => group ? group.homeroom ?? 'Chưa phân công' : undefined
+const unplaced = 'Chưa được xếp lớp trong học kỳ này'
+const emptyResults = view => view.group ? 'Chưa có môn học đang áp dụng' : unplaced
+const yearLabel = year => year + '–' + (year + 1)
+const yearResults = {
+  promoted: ({ nextLevel }) => 'Được lên lớp ' + nextLevel, retained: () => 'Ở lại lớp',
+  completed: () => 'Hoàn thành lớp 12', pending: () => 'Chưa đủ điểm để xét',
+}
+const semesterStatus = view => !view.results.length ? view.group ? 'Chưa có môn áp dụng' : 'Chưa xếp lớp' :
   view.semester.average == null ? statusLabels.missing : view.semester.pass ? statusLabels.pass : statusLabels.fail
 
-function StudentLink({ to, term, children }) {
-  return <Link className={navigationStyles.item} to={devWorkspacePath('STUDENT', to, { query: { semester: term } })}>{children}</Link>
+function StudentLink({ to, term, year, children }) {
+  return <Link className={navigationStyles.item} to={devWorkspacePath('STUDENT', to, { query: { semester: term, year } })}>{children}</Link>
 }
 
-function TermField({ term, onChange }) {
-  return <SemesterField value={term} onChange={event => onChange(event.target.value)} />
+// Chỉ hiện khi học sinh đã học từ hai năm trở lên.
+function YearField({ view, term, onChange }) {
+  if (view.years.length < 2) return null
+  return <SelectField label="Năm học" value={view.year} onChange={event => onChange({ semester: term, year: event.target.value })}>
+    {view.years.map(year => <option key={year} value={year}>{yearLabel(year)}</option>)}
+  </SelectField>
+}
+
+function TermField({ view, term, onChange }) {
+  return <>
+    <YearField view={view} term={term} onChange={onChange} />
+    <SemesterField value={term} onChange={event => onChange({ semester: event.target.value, year: view.year })} />
+  </>
 }
 
 function Information({ title, fields }) {
@@ -39,7 +58,7 @@ function Dossier({ children }) {
   return <div className={recordStyles.studentPage}><div className={recordStyles.dossier}>{children}</div></div>
 }
 
-function SemesterSummary({ view, term }) {
+function SemesterSummary({ view, term, showYear = false }) {
   const { counts, results, semester } = view
   const summary = [
     ['Trung bình học kỳ', displayScore(semester.average)],
@@ -47,8 +66,11 @@ function SemesterSummary({ view, term }) {
     ['Môn chưa đủ điểm', counts.missing], ['Môn đạt', counts.pass], ['Môn chưa đạt', counts.fail],
   ]
   return <section className={styles.dataSurface} aria-label="Tổng quan học tập">
-    <AcademicToolbar actions={<span>Kết quả học kỳ: <strong>{semesterStatus(view)}</strong></span>}>
-      <h2>Kết quả học kỳ {term}</h2>
+    <AcademicToolbar actions={<>
+      <span>Kết quả học kỳ: <strong>{semesterStatus(view)}</strong></span>
+      {showYear && view.yearResult && <span>Kết quả cả năm: <strong>{yearResults[view.yearResult.outcome](view.yearResult)}</strong></span>}
+    </>}>
+      <h2>Kết quả học kỳ {term}{view.year && ' · ' + yearLabel(view.year)}</h2>
     </AcademicToolbar>
     <dl className={studentStyles.metrics}>{summary.map(([label, value]) =>
       <div key={label} className={studentStyles.metric}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -64,39 +86,39 @@ function ResultsLedger({ view, heading }) {
       { title: 'Môn học', dataIndex: 'name', className: styles.recordName },
       ...scoreColumns.map(([title, key]) => ({ title, align: 'right', render: (_, row) => displayScore(row[key]) })),
       { title: 'Kết quả', render: (_, row) => <span className={studentStyles[row.status]}>{statusLabels[row.status]}</span> },
-    ]} /> : <EmptyState title="Chưa có môn học đang áp dụng" />}
+    ]} /> : <EmptyState title={emptyResults(view)} />}
   </section>
 }
 
 function Home({ view, term, onChange }) {
-  const { student, group } = view
+  const { student, current } = view
   return <>
-    <Heading title="Trang chủ" actions={<TermField term={term} onChange={onChange} />} />
+    <Heading title="Trang chủ" actions={<TermField view={view} term={term} onChange={onChange} />} />
     <Dossier><Information title={student.name} fields={[
-      ['Mã học sinh', student.id], ['Lớp hiện tại', currentClass(group)],
-      ['Giáo viên chủ nhiệm', group?.homeroom ?? 'Chưa phân công'],
+      ['Mã học sinh', student.id], ['Lớp hiện tại', currentClass(current)],
+      ['Giáo viên chủ nhiệm', homeroomOf(current)],
     ]} /></Dossier>
     <SemesterSummary view={view} term={term} />
     <ResultsLedger view={view} heading="Tiến độ theo môn" />
     <nav className={styles.actions} aria-label="Liên kết học vụ">
-      <StudentLink to="grades" term={term}>Xem kết quả học tập</StudentLink>
-      <StudentLink to="class" term={term}>Lớp của tôi</StudentLink>
-      <StudentLink to="profile" term={term}>Hồ sơ cá nhân</StudentLink>
+      <StudentLink to="grades" term={term} year={view.year}>Xem kết quả học tập</StudentLink>
+      <StudentLink to="class" term={term} year={view.year}>Lớp của tôi</StudentLink>
+      <StudentLink to="profile" term={term} year={view.year}>Hồ sơ cá nhân</StudentLink>
     </nav>
   </>
 }
 
-function Grades({ view, term }) {
+function Grades({ view, term, onChange }) {
   return <>
-    <Heading title="Kết quả học tập" />
+    <Heading title="Kết quả học tập" actions={<YearField view={view} term={term} onChange={onChange} />} />
     <AcademicToolbar>
       {view.termProgress.map(item => <Link className={navigationStyles.item} key={item.term}
         aria-current={item.term === term ? 'true' : undefined}
-        to={devWorkspacePath('STUDENT', 'grades', { query: { semester: item.term } })}>
-        Học kỳ {item.term === '1' ? 'I' : 'II'} · {!item.total ? 'Chưa có môn' : item.entered ? `${item.complete}/${item.total} môn đủ điểm` : 'Chưa có điểm'}
+        to={devWorkspacePath('STUDENT', 'grades', { query: { semester: item.term, year: view.year } })}>
+        Học kỳ {item.term === '1' ? 'I' : 'II'} · {!item.placed ? 'Chưa xếp lớp' : !item.total ? 'Chưa có môn' : item.entered ? `${item.complete}/${item.total} môn đủ điểm` : 'Chưa có điểm'}
       </Link>)}
     </AcademicToolbar>
-    <SemesterSummary view={view} term={term} />
+    <SemesterSummary view={view} term={term} showYear />
     <ResultsLedger view={view} heading="Bảng điểm theo môn" />
   </>
 }
@@ -106,7 +128,7 @@ function ClassInformation({ view, term, onChange }) {
     id: subject.id, subject: subject.name, teacher: view.teaching.find(row => row.id === subject.id)?.teacher ?? 'Chưa phân công',
   }))
   return <>
-    <Heading title="Lớp của tôi" actions={view.group && <TermField term={term} onChange={onChange} />} />
+    <Heading title="Lớp của tôi" actions={<TermField view={view} term={term} onChange={onChange} />} />
     {view.group ? <>
       <Dossier><Information title="Thông tin lớp" fields={[
         ['Lớp', view.group.name], ['Khối', view.group.level], ['Sĩ số', view.group.size],
@@ -119,12 +141,12 @@ function ClassInformation({ view, term, onChange }) {
           { title: 'Học kỳ', render: () => term },
         ]} /> : <EmptyState title="Chưa có môn học đang áp dụng" />}
       </section>
-    </> : <EmptyState title="Bạn chưa được xếp lớp" />}
+    </> : <EmptyState title={unplaced} />}
   </>
 }
 
-function Profile({ view, term }) {
-  const { student, group, account } = view
+function Profile({ view }) {
+  const { student, current, account } = view
   return <>
     <Heading title="Hồ sơ cá nhân" record />
     <Dossier><Information title="Thông tin cá nhân" fields={[
@@ -132,8 +154,8 @@ function Profile({ view, term }) {
       ['Giới tính', student.gender], ['Email liên hệ', student.email], ['Địa chỉ', student.address],
     ]} />
     <Information title="Thông tin học vụ" fields={[
-      ['Lớp hiện tại', group ? <StudentLink key="class" to="class" term={term}>{group.name}</StudentLink> : currentClass(group)],
-      ['Khối', group?.level], ['Giáo viên chủ nhiệm', group ? group.homeroom ?? 'Chưa phân công' : undefined],
+      ['Lớp hiện tại', current ? <StudentLink key="class" to="class">{current.name}</StudentLink> : currentClass(current)],
+      ['Khối', current?.level], ['Giáo viên chủ nhiệm', homeroomOf(current)],
     ]} />
     <Information title="Thông tin tài khoản" fields={account ? [
       ['Tên đăng nhập', account.username], ['Email tài khoản', account.email],
@@ -152,7 +174,7 @@ export default function StudentWorkspace({ route }) {
   const token = useApiToken()
   const query = new URLSearchParams(search)
   const requested = ['1', '2'].includes(query.get('semester')) ? query.get('semester') : null
-  const remote = useServerStudentView(Boolean(token), requested)
+  const remote = useServerStudentView(Boolean(token), requested, Number(query.get('year')) || null)
   const term = token ? remote.view?.term ?? requested ?? '1' : requested ?? '1'
   const view = token ? remote.view : profile ? studentView(data, profile.id, term) : null
   const Screen = screens[route.key]
@@ -165,7 +187,7 @@ export default function StudentWorkspace({ route }) {
       !view ? <><Heading title={route.title} /><EmptyState title="Hồ sơ học sinh không còn khả dụng" /></> :
         !allowsStudentQuery(query, view) ? <><Heading title={route.title} />
           <Alert type="warning" title="Bạn chỉ có thể xem thông tin của mình và lớp hiện tại." /></> :
-          <Screen view={view} term={term} onChange={semester =>
-            navigate(devWorkspacePath('STUDENT', route.key, { query: { semester } }), { replace: true })} />}
+          <Screen view={view} term={term} onChange={query =>
+            navigate(devWorkspacePath('STUDENT', route.key, { query }), { replace: true })} />}
   </div>
 }

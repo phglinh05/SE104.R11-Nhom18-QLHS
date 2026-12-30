@@ -22,7 +22,10 @@ export function studentView(data, studentId, term) {
     return teacher ? [{ id: subject.id, subject: subject.name, teacher: teacher.name }] : []
   }) : []
 
+  const current = group && { name: group.name, level: group.level, homeroom }
+
   return {
+    current, years: [],
     student: { id: student.id, name: student.name, birth: student.birth, gender: student.gender, email: student.email, address: student.address },
     group: group && { id: group.id, name: group.name, level: group.level, homeroom,
       size: data.students.reduce((total, row) => total + Number(row.classId === group.id), 0) },
@@ -32,7 +35,7 @@ export function studentView(data, studentId, term) {
     termProgress: semesters.map(value => {
       const pairs = data.subjects.filter(subject => subject.active).map(subject =>
         data.marks[markKey(student.id, subject.id, value)])
-      return { term: value, total: pairs.length,
+      return { term: value, placed: true, total: pairs.length,
         entered: pairs.some(pair => pair?.some(score => score != null)),
         complete: pairs.filter(pair => subjectAverage(pair) != null).length }
     }),

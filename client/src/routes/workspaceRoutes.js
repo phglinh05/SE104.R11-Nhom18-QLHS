@@ -69,7 +69,7 @@ const teacherQueryKeys = {
   reports: ['semester', 'classId', 'subjectId', 'view'],
 }
 
-const studentQueryKeys = { dashboard: ['semester'], grades: ['semester'], class: ['semester'], profile: ['semester'] }
+const studentQueryKeys = { dashboard: ['semester', 'year'], grades: ['semester', 'year'], class: ['semester', 'year'], profile: ['semester', 'year'] }
 
 export const workspaceRoutes = Object.fromEntries(
   Object.entries({ ADMIN: admin, TEACHER: teacher, STUDENT: student }).map(([role, records]) => [
