@@ -48,8 +48,8 @@ const admin = {
   },
   findTeacher: async () => null,
 }
-// db giả chỉ phục vụ truy vấn danh sách học kỳ của năm học
-const db = { execute: async () => [[{ MaHocKy: 11, MaNamHoc: 3, SoKy: 1, NgayBatDau: '2026-09-05', NgayKetThuc: '2027-01-15', DaChot: 0 }]] }
+// db giả chỉ phục vụ truy vấn danh sách học kỳ của năm học; chưa có kết quả cả năm
+const db = { execute: async sql => [sql.includes('FROM XEPLOP') ? [] : [{ MaHocKy: 11, MaNamHoc: 3, SoKy: 1, NgayBatDau: '2026-09-05', NgayKetThuc: '2027-01-15', DaChot: 0 }]] }
 const run = async (actor, allowed, work) => {
   if (!allowed.includes(actor.role)) fail('FORBIDDEN', 'Operation outside role scope')
   return work({ academic, admin, actor, db })
@@ -227,6 +227,8 @@ test('học sinh chỉ xem dữ liệu của mình; thiếu phiên 401; ID sai 4
       teachers: [{ subjectId: 1, subject: 'Toán', teacher: 'Trần Hồng Hà' }] })
     assert.deepEqual(dashboard.body.progress, { total: 3, complete: 2, entered: 3 })
     assert.deepEqual(dashboard.body.termProgress, [{ termId: 11, number: 1, total: 3, complete: 2, entered: 3 }])
+    assert.deepEqual(dashboard.body.currentClass, { id: 5, name: '10A1', level: '10', homeroom: 'Nguyễn Minh An' })
+    assert.equal(dashboard.body.yearResult, null)
     assert.equal((await call('/dashboard?termId=x', { token })).status, 400)
 
     const myClass = await call('/classes/5?termId=11', { token })

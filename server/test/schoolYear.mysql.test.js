@@ -166,7 +166,14 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       const now = await bus.studentPortal.dashboard(learner)
       assert.equal(now.termId, f.termId)
       const nextYear = createBusinessServices(app, { clock: () => (f.year + 1) + '-10-01' })
-      assert.equal((await nextYear.studentPortal.dashboard(learner)).class.name, '11A1')
+      const after = await nextYear.studentPortal.dashboard(learner)
+      assert.equal(after.class.name, '11A1')
+      assert.equal(after.yearResult.outcome, 'pending')
+      // Xem lại năm cũ: điểm, lớp và kết quả của năm đó; lớp hiện tại vẫn là lớp của năm nay
+      const old = await nextYear.studentPortal.dashboard(learner, f.termId)
+      assert.deepEqual([old.class.name, old.currentClass.name], ['10A2', '11A1'])
+      assert.notEqual(old.results.subjects[0].average, null)
+      assert.deepEqual(old.yearResult, { outcome: 'promoted', nextLevel: '11' })
       await assert.rejects(bus.schoolYear.promotion(learner, f.yearId), { code: 'FORBIDDEN' })
     })
   } finally {
