@@ -1,6 +1,6 @@
 # Từ điển dữ liệu Phase 12.2
 
-Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 004. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
+Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 005. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
 
 [Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)
 
@@ -137,6 +137,8 @@ erDiagram
         varchar DiaChi
         varchar Email
         int PhienBan
+        date NgayNghi
+        varchar LyDoNghi
     }
     KHOI {
         int MaKhoi PK
@@ -410,7 +412,10 @@ erDiagram
 | DiaChi | Địa chỉ hồ sơ | varchar(150) · utf8mb4_vi_0900_ai_ci | NO | — | — | Địa chỉ fixture | Giữ định danh đã tham chiếu · Hạn chế |
 | Email | Địa chỉ email hồ sơ hoặc projection liên kết | varchar(254) · utf8mb4_vi_0900_ai_ci | NO | — | — | fixture@example.test | Giữ định danh đã tham chiếu · Hạn chế |
 | PhienBan | Phiên bản chống ghi đè | int unsigned | NO | 1 | — | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| NgayNghi | Ngày nghỉ học hoặc chuyển trường, NULL là đang học | date | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
+| LyDoNghi | Nghỉ học hoặc Chuyển trường | varchar(20) · utf8mb4_vi_0900_ai_ci | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
 
+- CHECK `(((NgayNghi is null) and (LyDoNghi is null)) or ((NgayNghi is not null) and (LyDoNghi is not null) and (LyDoNghi in (_utf8mb4\'Nghá» há»c\',_utf8mb4\'Chuyá»n trÆ°á»ng\'))))`
 - INDEX `ix_hocsinh_ten (HoTen, MaHocSinh)`
 - UNIQUE/PK `PRIMARY (MaHocSinh)`
 

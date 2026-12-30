@@ -8,6 +8,8 @@ import { provisionalStatus, semesterAverage, subjectAverage, termPolicy } from '
 // chưa đạt thì ở lại khối cũ; còn thiếu điểm thì chưa xét; khối cuối cấp đạt cả năm thì hoàn thành.
 export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' }).format(new Date())
 
+export const leaveReasons = ['Nghỉ học', 'Chuyển trường']
+
 export function outcomeOf(statuses, lastTermStudied, isFinalLevel) {
   if (!lastTermStudied || !statuses.length || statuses.includes('missing')) return 'pending'
   if (statuses.includes('failed')) return 'retained'
@@ -87,7 +89,7 @@ export async function placeStudents(context, classId, studentIds, day) {
     if (!target || !target.HoatDong) fail('INVALID_CONTEXT', 'Expected an open term and active class in the same year')
     const pending = []
     for (const studentId of selected) {
-      required(await academic.lockStudent(studentId), 'Student not found')
+      if (required(await academic.lockStudent(studentId), 'Student not found').NgayNghi) fail('RULE_VIOLATION', 'Student has left the school')
       const existing = await academic.lockEnrollment(studentId, term.MaHocKy)
       if (existing && existing.MaLop !== group.MaLop) fail('DUPLICATE', 'Student already enrolled in another class this term')
       if (!existing) pending.push(studentId)
@@ -112,12 +114,13 @@ export function schoolYearServices(run, clock = today) {
         const years = await directory.years()
         const year = required(years.find(row => row.MaNamHoc === id(yearId, 'year')), 'School year not found')
         const next = years.find(row => row.NamBatDau === year.NamBatDau + 1) ?? null
-        const names = new Map((await directory.students()).map(row => [row.MaHocSinh, row.HoTen]))
-        const enrolled = [...new Set((await directory.enrollments(year.MaNamHoc)).map(row => row.MaHocSinh))]
+        // Học sinh đã nghỉ học hoặc chuyển trường không còn trong danh sách xét.
+        const names = new Map((await directory.students()).filter(row => !row.NgayNghi).map(row => [row.MaHocSinh, row.HoTen]))
+        const enrolled = [...new Set((await directory.enrollments(year.MaNamHoc)).map(row => row.MaHocSinh))].filter(value => names.has(value))
         const verdicts = await judgeStudents(context, year.NamBatDau + 1, enrolled)
         const placed = new Map()
         const sizes = new Map()
-        if (next) for (const row of await directory.enrollments(next.MaNamHoc)) {
+        if (next) for (const row of (await directory.enrollments(next.MaNamHoc)).filter(item => item.ConHoc)) {
           placed.set(row.MaHocSinh, row.MaLop)
           const key = row.MaLop + ':' + row.MaHocKy
           sizes.set(key, (sizes.get(key) ?? 0) + 1)
@@ -179,6 +182,39 @@ export function schoolYearServices(run, clock = today) {
       }, { write: true, exclusive: true })
     },
 
+    // Nghỉ học / chuyển trường: giữ hồ sơ, điểm và báo cáo; từ kỳ đang học dở trở đi không tính vào lớp; khóa tài khoản.
+    // leave = null là đi học lại (hoặc ghi nhầm): học sinh trở về lớp cũ, tài khoản do Admin tự mở.
+    setLeave(actor, studentId, version, leave) {
+      return run(actor, adminOnly, async ({ db, academic, admin, audit }) => {
+        const student = required(await academic.lockStudent(id(studentId, 'student')), 'Student not found')
+        const repo = schoolYearRepository(db)
+        let day = null
+        let reason = null
+        if (leave !== null) {
+          day = date(object(leave).date, 'leave date')
+          reason = leave.reason
+          if (!leaveReasons.includes(reason)) fail('INVALID_INPUT', 'Invalid leave reason')
+          if (day > clock()) fail('RULE_VIOLATION', 'Leave date is in the future')
+        }
+        await repo.setLeave({ studentId, version: id(version, 'version'), day, reason })
+        await audit({ resource: 'studentProfile', resourceId: studentId, action: leave ? 'leave' : 'return',
+          before: { version: student.PhienBan }, after: { version: student.PhienBan + 1 } })
+        if (!leave) {
+          for (const row of await academic.enrollmentHistory(studentId)) {
+            const group = await academic.lockClassTerm(row.MaLop, row.MaHocKy)
+            if (!group.DaChot && group.rosterCount > group.SiSoToiDa) fail('RULE_VIOLATION', 'Class capacity exceeded')
+          }
+          return academic.findStudent(studentId)
+        }
+        const account = await repo.studentAccount(studentId)
+        if (account && !account.BiKhoa) {
+          await admin.setAccountLocked(account.MaTaiKhoan, account.PhienBan, true)
+          await audit({ resource: 'account', resourceId: account.MaTaiKhoan, action: 'lock', before: { locked: false }, after: { locked: true } })
+        }
+        return academic.findStudent(studentId)
+      }, { write: true, exclusive: true })
+    },
+
     // Chuyển lớp trong năm học: áp dụng cho các kỳ chưa kết thúc, điểm của các kỳ đó đi theo học sinh.
     transfer(actor, studentId, classId) {
       return run(actor, adminOnly, async context => {
@@ -201,7 +237,7 @@ export function schoolYearServices(run, clock = today) {
           for (const item of [from, group.MaLop].sort((a, b) => a - b)) locked.set(item, await academic.lockClassTerm(item, termId))
           const target = locked.get(group.MaLop)
           if (!target?.HoatDong || target.DaChot) fail('INVALID_CONTEXT', 'Expected an open term and active class in the same year')
-          await academic.lockStudent(studentId)
+          if (required(await academic.lockStudent(studentId), 'Student not found').NgayNghi) fail('RULE_VIOLATION', 'Student has left the school')
           if ((await academic.lockEnrollment(studentId, termId))?.MaLop !== from) fail('CONFLICT', 'Enrollment changed')
           if (target.rosterCount + 1 > target.SiSoToiDa) fail('RULE_VIOLATION', 'Class capacity exceeded')
           const grades = await repo.studentGrades(studentId, termId)

@@ -83,6 +83,10 @@ export function adminRoutes({ bus, requireSession }) {
   router.post('/promotion', async (req, res) => {
     res.json(await bus.schoolYear.placeAll(req.actor, body(req).placements))
   })
+  router.put('/students/:id/leave', async (req, res) => {
+    const { version, leave = null } = body(req)
+    res.json(await bus.schoolYear.setLeave(req.actor, parseId(req.params.id, 'id'), version, leave))
+  })
   router.post('/students/:id/transfer', async (req, res) => {
     res.json(await bus.schoolYear.transfer(req.actor, parseId(req.params.id, 'id'), body(req).classId))
   })

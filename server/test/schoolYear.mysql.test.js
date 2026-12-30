@@ -87,6 +87,38 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       await later.schoolYear.transfer(actor, good, f.otherClass)
     })
 
+    await t.test('nghỉ học: giữ kỳ đã xong, bỏ kỳ đang học, khóa tài khoản; ghi nhầm thì đi học lại', async () => {
+      const student = f.students[4] // đang ở lastClass, chỉ xếp học kỳ I
+      const count = async termId => (await bus.students.classView(actor, f.lastClass, termId)).students.length
+      const before = await count(f.termId)
+      const [account] = await db.execute("INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaHocSinh) VALUES (?,?,'STUDENT',?)",
+        ['nghi-' + f.year, 'nghi-' + f.year + '@example.test', student])
+      const leave = { date: f.year + '-09-20', reason: 'Nghỉ học' }
+      await assert.rejects(bus.schoolYear.setLeave(actor, student, 1, { ...leave, date: f.year + '-11-01' }), rule)
+      await assert.rejects(bus.schoolYear.setLeave(actor, student, 1, { ...leave, reason: 'Khác' }), { code: 'INVALID_INPUT' })
+      await bus.schoolYear.setLeave(actor, student, 1, leave)
+      assert.equal(await count(f.termId), before - 1)
+      const report = await bus.reports.preview(actor, { type: 'subject', termId: f.termId, subjectId: f.subjectId, classId: f.lastClass })
+      assert.equal(report.rows[0].size, before - 1)
+      const [[locked]] = await db.execute('SELECT BiKhoa,PhienBan FROM TAIKHOAN WHERE MaTaiKhoan=?', [account.insertId])
+      assert.equal(locked.BiKhoa, 1)
+      await assert.rejects(bus.directory.activateAccount(actor, account.insertId, locked.PhienBan), rule)
+      await assert.rejects(bus.schoolYear.transfer(actor, student, f.classId), rule)
+      const seen = (await bus.directory.snapshot(actor, { yearId: f.yearId })).students.find(row => row.id === student)
+      assert.deepEqual([seen.left, seen.enrollments], [{ ...leave, classId: f.lastClass }, {}])
+      // Có người khác vào chỗ trống thì không trở lại được; còn chỗ thì về lớp cũ
+      await bus.schoolYear.transfer(actor, good, f.lastClass)
+      await assert.rejects(bus.schoolYear.setLeave(actor, student, 2, null), rule)
+      await bus.schoolYear.transfer(actor, good, f.otherClass)
+      await bus.schoolYear.setLeave(actor, student, 2, null)
+      assert.equal(await count(f.termId), before)
+      // Nghỉ trong học kỳ II thì học kỳ I vẫn tính
+      const later = createBusinessServices(app, { clock: () => (f.year + 1) + '-02-01' })
+      await later.schoolYear.setLeave(actor, student, 3, { date: (f.year + 1) + '-01-20', reason: 'Chuyển trường' })
+      assert.equal(await count(f.termId), before)
+      await later.schoolYear.setLeave(actor, student, 4, null)
+    })
+
     await t.test('báo cáo theo khối chỉ lưu các lớp của khối', async () => {
       const other = await bus.directory.saveClass(actor, { name: '11A1', levelId: levels['11'], yearId: f.yearId })
       const base = { type: 'subject', termId: f.termId, subjectId: f.subjectId }

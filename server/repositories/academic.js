@@ -1,6 +1,8 @@
 import { conflict, requireTransaction } from './transaction.js'
 
-const studentColumns = 'h.MaHocSinh, h.HoTen, h.GioiTinh, h.NgaySinh, h.DiaChi, h.Email, h.PhienBan'
+const studentColumns = 'h.MaHocSinh, h.HoTen, h.GioiTinh, h.NgaySinh, h.DiaChi, h.Email, h.PhienBan, h.NgayNghi, h.LyDoNghi'
+// Học sinh nghỉ trước hoặc trong học kỳ thì không còn trong danh sách lớp của kỳ đó; kỳ đã học xong vẫn giữ.
+export const stillStudying = '(h.NgayNghi IS NULL OR h.NgayNghi>k.NgayKetThuc)'
 const limits = (limit = 25, offset = 0) => {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
     throw new RangeError('Invalid pagination')
@@ -46,10 +48,11 @@ export function academicRepository(db) {
     },
     async reportGrades(termId, classId, subjectId) {
       const [rows] = await db.execute(`SELECT e.MaLop,e.MaHocSinh,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet
-        FROM XEPLOP e JOIN MONHOCKY s USING (MaHocKy)
+        FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
+        JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
         LEFT JOIN CTBANGDIEMMON d ON d.MaBangDiem=b.MaBangDiem AND d.MaHocSinh=e.MaHocSinh
-        WHERE e.MaHocKy=? AND (? IS NULL OR e.MaLop=?) AND (? IS NULL OR s.MaMonHoc=?)
+        WHERE e.MaHocKy=? AND ${stillStudying} AND (? IS NULL OR e.MaLop=?) AND (? IS NULL OR s.MaMonHoc=?)
         AND (? IS NOT NULL OR s.TinhVaoTongKet=1) ORDER BY e.MaLop,e.MaHocSinh,s.MaMonHoc`,
       [termId, classId, classId, subjectId, subjectId, subjectId])
       return rows
@@ -79,7 +82,7 @@ export function academicRepository(db) {
       const [rows] = await db.execute(
         `SELECT h.MaHocSinh,h.HoTen FROM HOCSINH h WHERE h.HoTen LIKE ? ESCAPE '!'
         AND (? IS NULL OR h.MaHocSinh=?)
-        AND (? IS NULL OR EXISTS (SELECT 1 FROM XEPLOP e WHERE e.MaHocSinh=h.MaHocSinh AND e.MaLop=? AND e.MaHocKy=?))
+        AND (? IS NULL OR EXISTS (SELECT 1 FROM XEPLOP e JOIN HOCKY k ON k.MaHocKy=e.MaHocKy WHERE ${stillStudying} AND e.MaHocSinh=h.MaHocSinh AND e.MaLop=? AND e.MaHocKy=?))
         ORDER BY h.HoTen,h.MaHocSinh LIMIT ? OFFSET ?`,
         [escaped + '%', studentId, studentId, classId, classId, termId, ...limits(limit, offset)],
       )
@@ -87,8 +90,8 @@ export function academicRepository(db) {
     },
     async roster(classId, termId) {
       const [rows] = await db.execute(`SELECT h.MaHocSinh, h.HoTen
-        FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh
-        WHERE e.MaLop=? AND e.MaHocKy=? ORDER BY e.MaHocSinh`, [classId, termId])
+        FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
+        WHERE e.MaLop=? AND e.MaHocKy=? AND ${stillStudying} ORDER BY e.MaHocSinh`, [classId, termId])
       return rows
     },
     async enrollmentHistory(studentId) {
@@ -111,7 +114,8 @@ export function academicRepository(db) {
         SELECT MaLop FROM PHANCONGCHUNHIEM WHERE MaGiaoVien=? AND MaNamHoc=
           (SELECT MaNamHoc FROM HOCKY WHERE MaHocKy=?)
         ) assignments JOIN XEPLOP e ON e.MaLop=assignments.MaLop AND e.MaHocKy=?
-        JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh WHERE h.HoTen LIKE ? ESCAPE '!'
+        JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh
+        JOIN HOCKY k ON k.MaHocKy=e.MaHocKy WHERE ${stillStudying} AND h.HoTen LIKE ? ESCAPE '!'
         AND (? IS NULL OR h.MaHocSinh=?) AND (? IS NULL OR e.MaLop=?)
         ORDER BY e.MaLop,h.MaHocSinh LIMIT ? OFFSET ?`,
       [teacherId, termId, teacherId, termId, termId, escaped + '%', studentId, studentId, classId, classId, ...limits(limit, offset)])
@@ -119,10 +123,10 @@ export function academicRepository(db) {
     },
     async gradebook(classId, termId, subjectId) {
       const [rows] = await db.execute(`SELECT e.MaHocSinh,h.HoTen,b.MaBangDiem,b.PhienBan,g.Diem15Phut,g.Diem1Tiet
-        FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh
+        FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=?
         LEFT JOIN CTBANGDIEMMON g ON g.MaBangDiem=b.MaBangDiem AND g.MaHocSinh=e.MaHocSinh
-        WHERE e.MaLop=? AND e.MaHocKy=? ORDER BY e.MaHocSinh`, [subjectId, classId, termId])
+        WHERE e.MaLop=? AND e.MaHocKy=? AND ${stillStudying} ORDER BY e.MaHocSinh`, [subjectId, classId, termId])
       return rows
     },
     async results(studentId, termId, subjectIds) {
@@ -151,12 +155,13 @@ export function academicRepository(db) {
         [classId, term.MaNamHoc])
       if (!group) return null
       if (!countRoster) return { ...term, ...group, ...policy }
-      const [rows] = await db.execute('SELECT MaHocSinh FROM XEPLOP WHERE MaLop=? AND MaHocKy=? FOR UPDATE', [classId, termId])
+      const [rows] = await db.execute(`SELECT e.MaHocSinh FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh
+        JOIN HOCKY k ON k.MaHocKy=e.MaHocKy WHERE e.MaLop=? AND e.MaHocKy=? AND ${stillStudying} FOR UPDATE OF e`, [classId, termId])
       return { ...term, ...group, ...policy, rosterCount: rows.length }
     },
     async lockStudent(id) {
       requireTransaction(db)
-      return first('SELECT MaHocSinh FROM HOCSINH WHERE MaHocSinh=? FOR UPDATE', [id])
+      return first('SELECT MaHocSinh,NgayNghi,PhienBan FROM HOCSINH WHERE MaHocSinh=? FOR UPDATE', [id])
     },
     async addEnrollment({ studentId, termId, yearId, classId }) {
       requireTransaction(db)

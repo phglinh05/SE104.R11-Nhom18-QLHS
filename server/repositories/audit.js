@@ -15,7 +15,7 @@ const fields = {
   report: ['reportId'],
   schoolYear: ['startYear'],
 }
-const actions = new Set(['create', 'update', 'assign', 'unassign', 'lock', 'unlock', 'snapshot', 'delete'])
+const actions = new Set(['create', 'update', 'assign', 'unassign', 'lock', 'unlock', 'snapshot', 'delete', 'leave', 'return'])
 function auditPayload(resource, values) {
   if (values == null) return null
   for (const [key, value] of Object.entries(values)) {

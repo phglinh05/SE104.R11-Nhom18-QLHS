@@ -1,3 +1,4 @@
+import { stillStudying } from './academic.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 // DAL cho năm học, xét lên lớp, chuyển lớp và xóa lớp/môn.
@@ -42,7 +43,7 @@ export function schoolYearRepository(db) {
     },
     async hasClassLargerThan(capacity, day) {
       return (await all(`SELECT e.MaLop FROM XEPLOP e JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
-        WHERE k.DaChot=0 AND k.NgayKetThuc>=? GROUP BY e.MaLop,e.MaHocKy HAVING COUNT(*)>? LIMIT 1`, [day, capacity])).length > 0
+        JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh WHERE ${stillStudying} AND k.DaChot=0 AND k.NgayKetThuc>=? GROUP BY e.MaLop,e.MaHocKy HAVING COUNT(*)>? LIMIT 1`, [day, capacity])).length > 0
     },
 
     // Năm học gần nhất trước năm `startYear` mà học sinh có xếp lớp
@@ -70,6 +71,15 @@ export function schoolYearRepository(db) {
     },
     moveEnrollment({ studentId, termId, classId }) {
       return write('UPDATE XEPLOP SET MaLop=?,XepLuc=UTC_TIMESTAMP(6) WHERE MaHocSinh=? AND MaHocKy=?', [classId, studentId, termId])
+    },
+
+    async setLeave({ studentId, version, day, reason }) {
+      const result = await write('UPDATE HOCSINH SET NgayNghi=?,LyDoNghi=?,PhienBan=PhienBan+1 WHERE MaHocSinh=? AND PhienBan=?',
+        [day, reason, studentId, version])
+      if (result.affectedRows !== 1) throw conflict('Student version changed')
+    },
+    async studentAccount(studentId) {
+      return (await all('SELECT MaTaiKhoan,BiKhoa,PhienBan FROM TAIKHOAN WHERE MaHocSinh=? FOR SHARE', [studentId]))[0] ?? null
     },
 
     async classUsage(classId) {

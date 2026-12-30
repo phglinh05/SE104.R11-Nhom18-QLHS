@@ -13,6 +13,7 @@ const meanings = {
   PhienBan: ['Phiên bản chống ghi đè', '1'], TenLop: ['Tên lớp trong năm', '10A1'], HoatDong: ['Cờ hoạt động danh mục', '1'],
   MaHocSinh: ['Khóa hồ sơ học sinh ổn định', '101'], HoTen: ['Tên hiển thị của hồ sơ', 'Hồ sơ thử'],
   GioiTinh: ['Giá trị giới tính theo miền đã duyệt ở BUS', 'Nam'], NgaySinh: ['Ngày sinh', '2084-03-01'],
+  NgayNghi: ['Ngày nghỉ học hoặc chuyển trường, NULL là đang học', 'NULL'], LyDoNghi: ['Nghỉ học hoặc Chuyển trường', 'NULL'],
   DiaChi: ['Địa chỉ hồ sơ', 'Địa chỉ fixture'], Email: ['Địa chỉ email hồ sơ hoặc projection liên kết', 'fixture@example.test'],
   EmailChuan: ['Email chuẩn hóa tự sinh để kiểm tra trùng', 'fixture@example.test'], XepLuc: ['UTC ghi nhận xếp lớp', '2100-09-01 00:00:00'],
   MaMonHoc: ['Định danh môn ổn định', '5'], TenMonHoc: ['Tên môn danh mục', 'Môn fixture'],
@@ -49,7 +50,7 @@ try {
     FROM information_schema.KEY_COLUMN_USAGE k
     JOIN information_schema.TABLE_CONSTRAINTS b USING (CONSTRAINT_SCHEMA,TABLE_NAME,CONSTRAINT_NAME)
     WHERE k.TABLE_SCHEMA=DATABASE() ORDER BY k.TABLE_NAME,k.CONSTRAINT_NAME,k.ORDINAL_POSITION`)
-  const [checks] = await pool.query(`SELECT b.TABLE_NAME t,c.CHECK_CLAUSE clause FROM information_schema.TABLE_CONSTRAINTS b
+  const [checks] = await pool.query(`SELECT b.TABLE_NAME t,CONVERT(BINARY CONVERT(c.CHECK_CLAUSE USING latin1) USING utf8mb4) clause FROM information_schema.TABLE_CONSTRAINTS b
     JOIN information_schema.CHECK_CONSTRAINTS c USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME)
     WHERE b.TABLE_SCHEMA=DATABASE() AND b.CONSTRAINT_TYPE='CHECK' ORDER BY b.TABLE_NAME,b.CONSTRAINT_NAME`)
   const [indexes] = await pool.query(`SELECT TABLE_NAME t,INDEX_NAME n,COLUMN_NAME c,NON_UNIQUE u FROM information_schema.STATISTICS
@@ -58,7 +59,7 @@ try {
   const escape = value => String(value).replaceAll('|', '\\|').replace(/[\r\n]+/gu, ' ')
   const group = (rows, key) => Map.groupBy(rows, key)
   const lines = ['# Từ điển dữ liệu Phase 12.2', '',
-    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 004. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
+    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 005. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
     '[Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)', '', '## ERD vật lý', '', '```mermaid', 'erDiagram']
   for (const [name, children] of group(keys.filter(key => key.rt), key => key.t + ':' + key.n)) {
     const { t, rt } = children[0]

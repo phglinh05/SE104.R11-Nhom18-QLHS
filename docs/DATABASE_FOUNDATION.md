@@ -30,7 +30,7 @@ Về khái niệm, một học sinh có một hồ sơ, các lần xếp lớp t
 | `NHATKYNGHIEPVU` | Audit, thay đổi có cấu trúc | DAL append cùng giao dịch, app chỉ INSERT. Chỉ người vận hành có quyền riêng đọc. Điểm cũ/mới và liên kết nghiệp vụ là dữ liệu hạn chế |
 | `SCHEMA_MIGRATIONS` | Hạ tầng, thứ tự và fingerprint | Chỉ tài khoản migration cập nhật. Giữ dấu lỗi và checksum để đối soát |
 
-Hồ sơ học sinh có thể được tiếp nhận trước khi có roster. Năm mới và lên lớp dùng cùng ID. Schema có thể tra cứu các kỳ đã tham gia. Trạng thái thôi học, chuyển trường và tốt nghiệp chưa thêm vì chưa có workflow và nguồn quyết định trong yêu cầu hiện tại; không suy các trạng thái này từ việc thiếu roster ở kỳ sau. Chuyển lớp giữa kỳ vẫn **PENDING APPROVAL**. Dữ liệu đã nhập điểm không được đổi lớp bằng cách sửa trực tiếp roster.
+Hồ sơ học sinh có thể được tiếp nhận trước khi có roster. Năm mới và lên lớp dùng cùng ID. Schema có thể tra cứu các kỳ đã tham gia. Migration 005 thêm `HOCSINH.NgayNghi` và `LyDoNghi` (Nghỉ học, Chuyển trường). Học sinh nghỉ trước hoặc trong một kỳ thì không còn trong roster, sĩ số và tỷ lệ của kỳ đó; kỳ đã học xong, điểm và báo cáo đã lưu được giữ. Trạng thái tốt nghiệp chưa thêm; không suy trạng thái từ việc thiếu roster ở kỳ sau. Chuyển lớp giữa kỳ vẫn **PENDING APPROVAL**. Dữ liệu đã nhập điểm không được đổi lớp bằng cách sửa trực tiếp roster.
 
 Đề xuất xác định ngữ cảnh mặc định ở BUS từ kỳ mở có ngày hiện hành, dùng múi giờ trường khi đổi ngày. Nếu không tìm được duy nhất một kỳ, yêu cầu người dùng chọn ID. Ràng buộc ngày của kỳ nằm trong năm, không chồng kỳ cùng năm và đóng kỳ đồng bộ với writer là validation transaction tại Phase 12.3. API truyền ID kỳ rõ ràng, kể cả khi UI chỉ hiển thị I/II.
 
@@ -73,7 +73,7 @@ Client không nhận DB credentials. Cấu hình server theo [mẫu môi trườ
 
 ### Migration và kiểm soát nguồn dữ liệu
 
-Runner chấp nhận đích local theo tên rõ ràng và version 8.4, khóa theo schema, ghi marker trước DDL, xác minh thứ tự và SHA-256 migration, so fingerprint của `SHOW CREATE TABLE`. Runner dừng khi schema có bảng mà thiếu journal, có thay đổi tay hoặc bước dở. Chưa có adapter nâng cấp legacy vì nguồn dữ liệu thật, năm/kỳ và mapping chưa duyệt. Các migration 001–003 tạo schema mới, 004 siết tỷ lệ. Seed chuẩn chỉ khởi tạo khối và quy định được đề cập trong tài liệu trước, không tạo 9 môn. Test và benchmark tạo fixture độc lập, tách khỏi seed. Trình tự migration thật và cách xử lý dòng chưa xác định được ghi trong [ma trận thiết kế](DATABASE_DESIGN_DECISIONS.md#5-migration-plan-để-duyệt).
+Runner chấp nhận đích local theo tên rõ ràng và version 8.4, khóa theo schema, ghi marker trước DDL, xác minh thứ tự và SHA-256 migration, so fingerprint của `SHOW CREATE TABLE`. Runner dừng khi schema có bảng mà thiếu journal, có thay đổi tay hoặc bước dở. Chưa có adapter nâng cấp legacy vì nguồn dữ liệu thật, năm/kỳ và mapping chưa duyệt. Các migration 001–003 tạo schema mới, 004 siết tỷ lệ, 005 thêm trạng thái nghỉ học. Seed chuẩn chỉ khởi tạo khối và quy định được đề cập trong tài liệu trước, không tạo 9 môn. Test và benchmark tạo fixture độc lập, tách khỏi seed. Trình tự migration thật và cách xử lý dòng chưa xác định được ghi trong [ma trận thiết kế](DATABASE_DESIGN_DECISIONS.md#5-migration-plan-để-duyệt).
 
 ### Hợp đồng DAL cho Phase 12.3
 

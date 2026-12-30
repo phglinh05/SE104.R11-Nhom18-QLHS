@@ -1,3 +1,4 @@
+import { stillStudying } from './academic.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 // DAL cho các màn Admin: đọc toàn bộ dữ liệu học vụ của một năm học và ghi lớp, tài khoản.
@@ -34,10 +35,12 @@ export function adminDirectoryRepository(db) {
         WHERE l.MaNamHoc=? ORDER BY k.TenKhoi,l.TenLop`, [yearId])
     },
     students() {
-      return all('SELECT MaHocSinh,HoTen,GioiTinh,NgaySinh,DiaChi,Email,PhienBan FROM HOCSINH ORDER BY MaHocSinh')
+      return all('SELECT MaHocSinh,HoTen,GioiTinh,NgaySinh,DiaChi,Email,PhienBan,NgayNghi,LyDoNghi FROM HOCSINH ORDER BY MaHocSinh')
     },
     enrollments(yearId) {
-      return all('SELECT MaHocSinh,MaHocKy,MaLop FROM XEPLOP WHERE MaNamHoc=? ORDER BY MaHocSinh,MaHocKy', [yearId])
+      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,${stillStudying} AS ConHoc FROM XEPLOP e
+        JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
+        WHERE e.MaNamHoc=? ORDER BY e.MaHocSinh,k.SoKy`, [yearId])
     },
     teachers() {
       return all('SELECT MaGiaoVien,HoTen,Email,HoatDong,PhienBan FROM GIAOVIEN ORDER BY MaGiaoVien')

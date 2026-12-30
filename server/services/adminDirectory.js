@@ -70,10 +70,12 @@ export function adminDirectoryServices(run, clock = today) {
         const offerings = await directory.offerings(year.MaNamHoc)
         const verdicts = await judgeStudents(context, year.NamBatDau)
         const byStudent = new Map()
+        const lastClass = new Map()
         for (const row of enrollments) {
           const map = byStudent.get(row.MaHocSinh) ?? {}
-          map[row.MaHocKy] = row.MaLop
+          if (row.ConHoc) map[row.MaHocKy] = row.MaLop
           byStudent.set(row.MaHocSinh, map)
+          lastClass.set(row.MaHocSinh, row.MaLop)
         }
         return {
           years: (await directory.years()).map(row => ({ id: row.MaNamHoc, startYear: row.NamBatDau })),
@@ -89,7 +91,8 @@ export function adminDirectoryServices(run, clock = today) {
             homeroomTeacherId: row.MaGVCN ?? null, homeroomVersion: row.PhienBanCN ?? null })),
           students: (await directory.students()).map(row => ({ id: row.MaHocSinh, name: row.HoTen, gender: row.GioiTinh,
             birth: row.NgaySinh, address: row.DiaChi, email: row.Email, version: row.PhienBan,
-            enrollments: byStudent.get(row.MaHocSinh) ?? {}, previous: previousYear(verdicts.get(row.MaHocSinh)) })),
+            enrollments: byStudent.get(row.MaHocSinh) ?? {}, previous: previousYear(verdicts.get(row.MaHocSinh)),
+            left: row.NgayNghi ? { date: row.NgayNghi, reason: row.LyDoNghi, classId: lastClass.get(row.MaHocSinh) ?? null } : null })),
           teachers: (await directory.teachers()).map(row => ({ id: row.MaGiaoVien, name: row.HoTen, email: row.Email,
             active: Boolean(row.HoatDong), version: row.PhienBan })),
           subjects: (await directory.subjects()).map(row => ({ id: row.MaMonHoc, name: row.TenMonHoc,
@@ -172,8 +175,9 @@ export function adminDirectoryServices(run, clock = today) {
     },
 
     activateAccount(actor, accountId, version) {
-      return run(actor, adminOnly, async ({ admin, audit }) => {
+      return run(actor, adminOnly, async ({ admin, academic, audit }) => {
         const target = required(await admin.findAccountById(id(accountId), true), 'Account not found')
+        if (target.MaHocSinh && (await academic.findStudent(target.MaHocSinh)).NgayNghi) fail('RULE_VIOLATION', 'Student has left the school')
         if (target.PhienBan !== id(version, 'version')) fail('CONFLICT', 'Account version changed')
         if (!target.BiKhoa) return target
         await admin.setAccountLocked(target.MaTaiKhoan, version, false)
