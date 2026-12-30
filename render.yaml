@@ -11,6 +11,6 @@ services:
     envVars:
       - key: JWT_SECRET
         generateValue: true
-      # Mật khẩu chung của quantri, gv01, gv02, hs001. Render hỏi giá trị khi tạo, tối thiểu 8 ký tự.
+      # Mật khẩu chung của quantri, gv01, gv02, hs001, hs101, hs201, hs202, hs203. Render hỏi giá trị khi tạo, tối thiểu 8 ký tự.
       - key: DEMO_PASSWORD
         sync: false
