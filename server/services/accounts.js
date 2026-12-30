@@ -1,3 +1,5 @@
+import bcrypt from 'bcryptjs'
+import { randomBytes } from 'node:crypto'
 import { adminOnly, email, fail, id, object, required, text } from './foundation.js'
 
 export function accountServices(run) {
@@ -27,6 +29,21 @@ export function accountServices(run) {
           email: email(linked ? linked.Email : input.email) })
         await audit({ resource: 'account', resourceId: accountId, action: 'create', after: { locked: true } })
         return admin.findAccountById(accountId)
+      }, { write: true, exclusive: true })
+    },
+    // Cấp hoặc đặt lại mật khẩu: máy chủ tự sinh, chỉ trả về một lần. Phiên đăng nhập cũ của tài khoản hết hiệu lực.
+    async issuePassword(actor, accountId, { version, unlock = false } = {}) {
+      return run(actor, adminOnly, async ({ academic, admin, audit }) => {
+        if (typeof unlock !== 'boolean') fail('INVALID_INPUT', 'Invalid unlock')
+        if (id(accountId) === actor.accountId) fail('RULE_VIOLATION', 'Cannot reset own password')
+        const target = required(await admin.findAccountById(accountId), 'Account not found')
+        const locked = Boolean(target.BiKhoa) && !unlock
+        if (!locked && target.MaHocSinh && (await academic.findStudent(target.MaHocSinh)).NgayNghi) fail('RULE_VIOLATION', 'Student has left the school')
+        const password = randomBytes(9).toString('base64url')
+        await admin.setPassword(accountId, id(version, 'version'), await bcrypt.hash(password, 10), locked)
+        await audit({ resource: 'account', resourceId: accountId, action: 'update',
+          before: { locked: Boolean(target.BiKhoa) }, after: { locked } })
+        return { password, username: target.TenDangNhap, locked }
       }, { write: true, exclusive: true })
     },
     deactivate(actor, accountId, version) {

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { allRoles, BusinessError, fail, id, required, trustedActor } from './foundation.js'
 
 // Xác thực bằng JWT. Mỗi request đọc lại tài khoản nên khóa tài khoản là phiên hết hiệu lực ngay.
@@ -11,6 +11,9 @@ const REMEMBER_TTL = '7d'
 const MAX_FAILURES = 5
 const FAILURE_WINDOW_MS = 15 * 60 * 1000
 const DUMMY_HASH = bcrypt.hashSync('tssis-dummy-password', 10)
+
+// Dấu vết mật khẩu trong token: đặt lại mật khẩu thì các phiên cũ hết hiệu lực.
+const passwordMark = row => createHash('sha256').update(row.PasswordHash ?? '').digest('base64url').slice(0, 16)
 
 function profileOf(row) {
   return row.VaiTro === 'TEACHER' ? row.MaGiaoVien : row.VaiTro === 'STUDENT' ? row.MaHocSinh : null
@@ -57,7 +60,7 @@ export function createAuthServices({ credentials, run, secret, now = Date.now })
       failures.delete(key)
 
       const profileId = profileOf(row)
-      const token = jwt.sign({ role: row.VaiTro, pid: profileId }, secret, {
+      const token = jwt.sign({ role: row.VaiTro, pid: profileId, pwd: passwordMark(row) }, secret, {
         subject: String(row.MaTaiKhoan), jwtid: randomUUID(), expiresIn: remember ? REMEMBER_TTL : SESSION_TTL,
       })
       return { token, user: { id: row.MaTaiKhoan, role: row.VaiTro, profileId } }
@@ -73,7 +76,7 @@ export function createAuthServices({ credentials, run, secret, now = Date.now })
       if (revoked.has(payload.jti)) fail('SESSION_EXPIRED', 'Phiên đăng nhập đã hết hạn.')
       const accountId = Number(payload.sub)
       const row = Number.isInteger(accountId) ? await credentials.findById(accountId) : null
-      if (!row || row.BiKhoa || row.VaiTro !== payload.role || profileOf(row) !== payload.pid) {
+      if (!row || row.BiKhoa || row.VaiTro !== payload.role || profileOf(row) !== payload.pid || passwordMark(row) !== payload.pwd) {
         fail('SESSION_EXPIRED', 'Phiên đăng nhập đã hết hạn.')
       }
       return {

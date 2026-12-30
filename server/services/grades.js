@@ -1,4 +1,5 @@
 import { adminOnly, allRoles, canReadClass, classTerm, decimal, fail, id, object, requireActiveOffering, required, teacherScope } from './foundation.js'
+import { teacherPermissionRepository } from '../repositories/teacherPermissions.js'
 import { semesterAverage, subjectAverage } from './results.js'
 
 export function gradeServices(run) {
@@ -18,7 +19,7 @@ export function gradeServices(run) {
       })
     },
     save(actor, input) {
-      return run(actor, [...adminOnly, 'TEACHER'], async ({ academic, admin, audit }) => {
+      return run(actor, [...adminOnly, 'TEACHER'], async ({ academic, admin, audit, db }) => {
         const { classId, termId, subjectId, version, grades } = object(input)
         id(subjectId, 'subject')
         if (version !== 0) id(version, 'version')
@@ -32,7 +33,8 @@ export function gradeServices(run) {
         const group = await classTerm(academic, classId, termId, { write: true })
         await requireActiveOffering(admin, termId, subjectId)
         const slot = { classId, termId, subjectId }
-        if (actor.role === 'TEACHER' && (await admin.lockTeaching(slot))?.MaGiaoVien !== actor.profileId) {
+        if (actor.role === 'TEACHER' && (await admin.lockTeaching(slot))?.MaGiaoVien !== actor.profileId &&
+            (await teacherPermissionRepository(db).lockSlot({ ...slot, teacherId: actor.profileId }))?.LoaiQuyen !== 'NHAP_DIEM') {
           fail('FORBIDDEN', 'Teaching assignment is required for this gradebook')
         }
         const current = await academic.gradebookHeader(slot)

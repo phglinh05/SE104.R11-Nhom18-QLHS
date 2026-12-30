@@ -4,10 +4,11 @@ import { adminOnly, canReadClass, classTerm, fail, id, object, pagination, requi
 import { provisionalStatus, semesterAverage, subjectAverage, termPolicy } from './results.js'
 
 function criteria(input) {
-  const { type, termId, subjectId, classId = null } = object(input)
+  const { type, termId, subjectId, classId = null, level = null } = object(input)
   if (!['subject', 'semester'].includes(type) || (type === 'semester' && subjectId != null)) fail('INVALID_INPUT', 'Invalid report type or subject')
+  if (level !== null && (classId !== null || !/^\d{1,10}$/u.test(level))) fail('INVALID_INPUT', 'Invalid grade level')
   return { type, termId: id(termId, 'term'), classId: classId === null ? null : id(classId, 'class'),
-    subjectId: type === 'subject' ? id(subjectId, 'subject') : null }
+    subjectId: type === 'subject' ? id(subjectId, 'subject') : null, ...(level === null ? {} : { level }) }
 }
 
 function percentage(passed, size) {
@@ -18,7 +19,7 @@ function percentage(passed, size) {
 
 async function calculate(context, filter) {
   const { academic, admin } = context
-  const { type, termId, classId, subjectId } = filter
+  const { type, termId, classId, subjectId, level = null } = filter
   const term = required(await academic.findTerm(termId), 'Term not found')
   if (classId !== null) await classTerm(academic, classId, termId)
   const policy = termPolicy(term, context.policy ?? await admin.currentPolicy())
@@ -26,7 +27,7 @@ async function calculate(context, filter) {
   const subjects = type === 'subject' ? offered.filter(row => row.MaMonHoc === subjectId) :
     offered.filter(row => row.TinhVaoTongKet)
   if (!subjects.length) fail('INVALID_CONTEXT', 'Applicable subject set is empty')
-  const classes = await academic.reportClasses(term.MaNamHoc, classId)
+  const classes = (await academic.reportClasses(term.MaNamHoc, classId)).filter(group => level === null || group.TenKhoi === level)
   if (!classes.length) fail('INVALID_CONTEXT', 'No classes in report context')
   const aggregates = new Map()
   for (const grade of await academic.reportGrades(termId, classId, subjectId)) {
@@ -52,7 +53,7 @@ async function calculate(context, filter) {
   return { yearId: term.MaNamHoc, termId, yearLabel: term.NamBatDau + '–' + (term.NamBatDau + 1),
     termLabel: 'Học kỳ ' + term.SoKy, subjectId, subjectName: type === 'subject' ? subjects[0].TenMonHoc : null,
     subjects: subjects.map(row => ({ id: row.MaMonHoc, name: row.TenMonHoc })),
-    levelLabel: null, ...policy, rows, classification: 'PENDING_APPROVAL' }
+    levelLabel: level, ...policy, rows, classification: 'PENDING_APPROVAL' }
 }
 
 function checkTeacherReport(scope, filter) {
@@ -78,7 +79,7 @@ export function reportServices(run, { fixtureSnapshots = false } = {}) {
         if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(key)) fail('INVALID_INPUT', 'Invalid snapshot request key')
         const repo = reportRepository(context.db)
         // Nhóm đã duyệt lưu báo cáo chính thức theo công thức hiện hành (19/12/2026).
-        const formulaVersion = fixtureSnapshots && await repo.databaseName() === 'tssis_test' ? 'fixture-exact-v1' : 'exact-v1'
+        const formulaVersion = fixtureSnapshots && await repo.databaseName() === 'tssis_test' ? 'fixture-round2-v1' : 'round2-v1'
         const fingerprint = createHash('sha256').update(JSON.stringify([filter, formulaVersion])).digest()
         const existing = await repo.request(filter.type, actor.accountId, key)
         if (existing) {

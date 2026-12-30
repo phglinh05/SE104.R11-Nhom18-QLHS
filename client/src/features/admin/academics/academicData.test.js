@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assignRoster, assignTeacher, boardStatus, markKey, reportDraft, rules, saveGradeboard, saveSubject, seed, semesterResult, slotKey, studentIssue, subjectAverage } from './academicData.js'
+import { assignRoster, assignTeacher, boardStatus, classIn, currentRules, displayScore, fitsLevel, hasFinished, markKey, reaches, removeClass, removeSubject, reportDraft, rules, saveClassDefinition, saveGradeboard, saveRegulations, saveSubject, seed, semesterResult, setStudentLeave, slotKey, studentIssue, subjectAverage, transferStudent, validateStudent } from './academicData.js'
 import { dashboardData } from '../dashboard/adminDashboardData.js'
-import { currentRules, saveClassDefinition, saveRegulations, validateStudent } from './academicData.js'
 import { accountIdentity, accountsOf, canManageSystem, saveAccount, setAccountLocked } from './accountData.js'
 
 test('saved regulations drive admissions and capacity without removing students', () => {
   assert.deepEqual(currentRules(seed), rules)
   assert.throws(() => saveRegulations(seed, { ...rules, minAge: 21 }))
   assert.throws(() => saveRegulations(seed, { ...rules, capacity: 1.5 }))
-  const data = saveRegulations(seed, { ...rules, minAge: 16, capacity: 1 })
+  const data = saveRegulations(seed, { ...rules, minAge: 16, capacity: 2 })
+  assert.throws(() => saveRegulations(seed, { ...rules, capacity: 1 }), /10A1/)
   const student = { ...seed.students[0], birth: '2011-12-31' }
   assert.equal(validateStudent(student, [], undefined, 2026, currentRules(data)).field, 'birth')
   assert.equal(validateStudent(student, [student], student.id, 2026, currentRules(data)), null)
@@ -167,4 +167,74 @@ test('BM5.2 requires every applicable subject to pass and BM5 uses class size', 
   assert.equal(semesterResult(data, first.id, '1').pass, false)
   assert.equal(semesterResult(data, second.id, '1').average, null)
   assert.equal(draft.rows[0].rate, 50)
+})
+
+test('tên lớp theo khối, xóa lớp/môn chưa dùng và chuyển lớp', () => {
+  assert.throws(() => saveClassDefinition(seed, { id: 'x', name: '11A5', level: '10' }), /bắt đầu bằng 10/)
+  assert.throws(() => saveClassDefinition(seed, { ...seed.classes[0], name: '11A9', level: '11' }), /không đổi khối/)
+  assert.throws(() => removeClass(seed, '10A1'), /còn học sinh/)
+  assert.throws(() => removeSubject(seed, 'MH01'), /đã có điểm/)
+  const empty = seed.classes.find(group => !seed.students.some(row => row.classId === group.id))
+  const assigned = assignTeacher(seed, { classId: empty.id, subjectId: 'MH01', term: '1', teacherId: 'GV01' })
+  assert.deepEqual(removeClass(assigned, empty.id).assignments, {})
+  assert.throws(() => transferStudent(seed, 'HS001', '11A1'), /cùng khối/)
+  assert.throws(() => transferStudent({ ...seed, regulations: { capacity: 2 } }, 'HS001', '10A2'), /đủ sĩ số/)
+  const moved = transferStudent(seed, 'HS001', '10A2')
+  assert.equal(moved.students[0].classId, '10A2')
+  assert.equal(moved.marks, seed.marks)
+  assert.equal(classIn({ classId: 'B', termClasses: { 1: 'A', 2: 'B' } }, '1'), 'A')
+})
+
+test('học sinh có kết quả năm trước chỉ xếp được vào khối đã xét', () => {
+  const row = { ...seed.students.find(item => !item.classId), previous: { outcome: 'promoted', nextLevel: '11' } }
+  const data = { ...seed, students: [row] }
+  assert.throws(() => assignRoster(data, '10A1', [row.id]), /kết quả xét lên lớp/)
+  assert.equal(assignRoster(data, '11A1', [row.id]).students[0].classId, '11A1')
+  assert.equal(dashboardData({ ...data, students: [{ ...row, previous: { outcome: 'completed', nextLevel: null } }] }, 1).unassigned, 0)
+})
+
+test('nghỉ học giữ điểm, rời lớp, khóa tài khoản và trở lại lớp cũ khi đi học lại', () => {
+  const data = { ...seed, accounts: [{ id: 'S', role: 'STUDENT', profileId: 'HS001', locked: false }] }
+  const leave = { date: '2026-12-01', reason: 'Nghỉ học' }
+  assert.throws(() => setStudentLeave(data, 'HS001', leave, '2026-11-30'), /sau hôm nay/)
+  const left = setStudentLeave(data, 'HS001', leave, '2026-12-30')
+  assert.equal(left.students[0].classId, '')
+  assert.equal(left.marks, data.marks)
+  assert.equal(left.accounts[0].locked, true)
+  assert.equal(dashboardData(left, 1).unassigned, dashboardData(data, 1).unassigned)
+  assert.throws(() => assignRoster(left, '10A1', ['HS001']), /nghỉ học/)
+  assert.equal(setStudentLeave(left, 'HS001', null).students[0].classId, '10A1')
+})
+
+test('xét đạt theo điểm đã làm tròn 2 chữ số, đúng bằng số hiển thị', () => {
+  const near = subjectAverage([4.99, 5])
+  assert.equal(displayScore(near), '5')
+  assert.equal(reaches(near, 5), true)
+  assert.equal(displayScore(4.99), '4,99')
+  assert.equal(reaches(4.99, 5), false)
+  assert.equal(displayScore(1.665), '1,67')
+  assert.equal(reaches(null, 0), false)
+})
+
+test('học kỳ đã chốt giữ điểm đạt cũ và không cho sửa', () => {
+  const data = { ...seed, regulations: { ...rules, subjectPass: 8 }, closedTerms: ['1'], termRules: { 1: { subjectPass: 5, semesterPass: 5 } } }
+  assert.equal(currentRules(data, '1').subjectPass, 5)
+  assert.equal(currentRules(data, '2').subjectPass, 8)
+  assert.equal(reportDraft(data, { type: 'semester', term: '1' }).thresholds.subjectPass, 5)
+  const student = seed.students.find(row => row.classId === '10A1')
+  const batch = { classId: '10A1', subjectId: 'MH01', draft: { [student.id]: ['9', '9'] } }
+  assert.throws(() => saveGradeboard(data, { ...batch, term: '1' }), /đã chốt/)
+  assert.ok(saveGradeboard(data, { ...batch, term: '2' }))
+  assert.throws(() => assignTeacher(data, { classId: '10A1', subjectId: 'MH01', term: '1', teacherId: 'GV01' }), /đã chốt/)
+})
+
+test('buộc thôi học có ghi chú; người đã tốt nghiệp không xếp lớp, không cho nghỉ', () => {
+  const [student] = seed.students
+  const next = setStudentLeave(seed, student.id, { date: '2026-01-05', reason: 'Buộc thôi học', note: 'QĐ 12' }, '2026-02-01')
+  assert.deepEqual(next.students[0].left, { date: '2026-01-05', reason: 'Buộc thôi học', note: 'QĐ 12', classId: student.classId })
+  const graduate = { ...student, classId: '', graduated: '2026-06-10', previous: { outcome: 'completed', nextLevel: null } }
+  assert.equal(hasFinished(graduate), true)
+  assert.equal(hasFinished({ ...graduate, classId: '12A1' }), false)
+  assert.equal(fitsLevel(graduate, '12'), false)
+  assert.throws(() => setStudentLeave({ ...seed, students: [graduate] }, graduate.id, { date: '2026-01-05', reason: 'Nghỉ học' }, '2026-02-01'), /tốt nghiệp/)
 })

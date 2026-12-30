@@ -48,7 +48,7 @@ function SemesterSummary({ view, term }) {
   ]
   return <section className={styles.dataSurface} aria-label="Tổng quan học tập">
     <AcademicToolbar actions={<span>Kết quả học kỳ: <strong>{semesterStatus(view)}</strong></span>}>
-      <h2>Kết quả học kỳ {term}</h2>
+      <h2>Kết quả học kỳ {term}{view.closed && ' · Đã chốt'}</h2>
     </AcademicToolbar>
     <dl className={studentStyles.metrics}>{summary.map(([label, value]) =>
       <div key={label} className={studentStyles.metric}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

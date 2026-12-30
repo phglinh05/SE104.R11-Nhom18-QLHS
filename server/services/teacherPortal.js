@@ -3,6 +3,8 @@ import { reportRepository } from '../repositories/reports.js'
 import { teacherPortalRepository } from '../repositories/teacherPortal.js'
 import { pickTerm, pickYear } from './adminDirectory.js'
 import { required, teacherScope } from './foundation.js'
+import { termPolicy } from './results.js'
+import { publicPermission } from './teacherPermissions.js'
 
 // Dữ liệu các màn Giáo viên (Tổng quan, Lớp phụ trách, Học sinh, Bảng điểm). Chỉ đọc.
 // Mã giáo viên lấy từ phiên đăng nhập, không nhận từ client. Lưu điểm dùng grades.save.
@@ -30,11 +32,8 @@ async function reportsFor(db, term, homeroomIds, slots) {
   return reports.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
 }
 
-async function termView(context, term) {
-  const base = { id: term.MaHocKy, number: term.SoKy, closed: Boolean(term.DaChot) }
-  // Quyền xem kỳ đã chốt theo phân công cũ chưa được nhóm duyệt (xem teacherScope).
-  if (term.DaChot) return { ...base, classes: [], students: [], subjects: [], teaching: [], gradebooks: [], grades: [], reports: [] }
-
+async function termView(context, term, current) {
+  const base = { id: term.MaHocKy, number: term.SoKy, closed: Boolean(term.DaChot), policy: termPolicy(term, current) }
   const scope = await teacherScope(context, term.MaHocKy)
   const homeroomIds = scope.homerooms.map(row => row.MaLop)
   const classIds = [...new Set([...homeroomIds, ...scope.slots.map(slot => slot.MaLop)])]
@@ -54,6 +53,7 @@ async function termView(context, term) {
       .map(row => ({ classId: row.MaLop, subjectId: row.MaMonHoc, version: row.PhienBan })),
     grades: (await repo.grades(term.MaHocKy, classIds)).filter(readable).map(row => ({ classId: row.MaLop, subjectId: row.MaMonHoc,
       studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet })),
+    permissions: scope.grants.map(publicPermission).map(({ id, classId, subjectId, type }) => ({ id, classId, subjectId, type })),
     reports: await reportsFor(context.db, term, homeroomIds, scope.slots),
   }
 }
@@ -70,7 +70,7 @@ export function teacherPortalServices(run, clock = today) {
         const year = required(pickYear(await directory.years(), clock()), 'School year not found')
         const terms = await directory.terms(year.MaNamHoc)
         const views = []
-        for (const term of terms) views.push(await termView(context, term))
+        for (const term of terms) views.push(await termView(context, term, policy))
         return {
           teacher: { id: teacher.MaGiaoVien, name: teacher.HoTen, email: teacher.Email },
           account: { username: account.TenDangNhap, email: account.Email },

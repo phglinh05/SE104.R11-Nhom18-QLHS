@@ -34,6 +34,11 @@ export function adminRoutes({ bus, requireSession }) {
     res.json(await bus.administration.saveSubject(req.actor, { id: parseId(req.params.id, 'id'), name, active, version }))
   })
 
+  router.delete('/subjects/:id', async (req, res) => {
+    await bus.administration.removeSubject(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version'))
+    res.status(204).end()
+  })
+
   // W09 — Giáo viên
   router.get('/teachers/:id', async (req, res) => {
     res.json(await bus.administration.teacher(req.actor, parseId(req.params.id, 'id')))
@@ -47,6 +52,17 @@ export function adminRoutes({ bus, requireSession }) {
     res.json(await bus.administration.saveTeacher(req.actor, { id: parseId(req.params.id, 'id'), name, email, active, version }))
   })
 
+  // Quyền bổ sung cho giáo viên (ngoài phân công)
+  router.post('/teachers/:id/permissions', async (req, res) => {
+    const { type, classId, termId, subjectIds } = body(req)
+    res.status(201).json(await bus.teacherPermissions.grant(req.actor, { teacherId: parseId(req.params.id, 'id'),
+      type, classId, termId, subjectIds }))
+  })
+  router.delete('/teacher-permissions/:id', async (req, res) => {
+    await bus.teacherPermissions.revoke(req.actor, parseId(req.params.id, 'id'))
+    res.status(204).end()
+  })
+
   // W08 — Lớp học và xếp lớp
   router.post('/classes', async (req, res) => {
     const { name, levelId, yearId } = body(req)
@@ -56,11 +72,47 @@ export function adminRoutes({ bus, requireSession }) {
     const { name, levelId, active, version } = body(req)
     res.json(await bus.directory.saveClass(req.actor, { id: parseId(req.params.id, 'id'), name, levelId, active, version }))
   })
+  router.delete('/classes/:id', async (req, res) => {
+    await bus.directory.removeClass(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version'))
+    res.status(204).end()
+  })
   router.get('/classes/:id', async (req, res) => {
     res.json(await bus.students.classView(req.actor, parseId(req.params.id, 'id'), parseId(req.query.termId, 'termId')))
   })
   router.post('/classes/:id/roster', async (req, res) => {
     res.json(await bus.directory.enrollYear(req.actor, parseId(req.params.id, 'id'), body(req).studentIds))
+  })
+
+  // Năm học, xét lên lớp và chuyển lớp
+  router.post('/school-years', async (req, res) => {
+    const { start, firstEnd, secondStart, end, copyClasses } = body(req)
+    res.status(201).json(await bus.schoolYear.createYear(req.actor, { start, firstEnd, secondStart, end, copyClasses }))
+  })
+  router.get('/promotion', async (req, res) => {
+    res.json(await bus.schoolYear.promotion(req.actor, parseId(req.query.yearId, 'yearId')))
+  })
+  router.post('/promotion', async (req, res) => {
+    res.json(await bus.schoolYear.placeAll(req.actor, body(req).placements))
+  })
+  router.post('/promotion/graduates', async (req, res) => {
+    const { yearId, studentIds } = body(req)
+    res.json(await bus.schoolYear.graduate(req.actor, yearId, studentIds))
+  })
+  router.delete('/students/:id/graduation', async (req, res) => {
+    res.json(await bus.schoolYear.undoGraduation(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version')))
+  })
+  router.post('/terms/:id/close', async (req, res) => {
+    res.json(await bus.schoolYear.closeTerm(req.actor, parseId(req.params.id, 'id')))
+  })
+  router.post('/terms/:id/reopen', async (req, res) => {
+    res.json(await bus.schoolYear.reopenTerm(req.actor, parseId(req.params.id, 'id')))
+  })
+  router.put('/students/:id/leave', async (req, res) => {
+    const { version, leave = null } = body(req)
+    res.json(await bus.schoolYear.setLeave(req.actor, parseId(req.params.id, 'id'), version, leave))
+  })
+  router.post('/students/:id/transfer', async (req, res) => {
+    res.json(await bus.schoolYear.transfer(req.actor, parseId(req.params.id, 'id'), body(req).classId))
   })
 
   // W09, W11 — Phân công chủ nhiệm và giảng dạy
@@ -112,12 +164,12 @@ export function adminRoutes({ bus, requireSession }) {
 
   // W13 — Báo cáo tổng kết
   router.post('/reports/preview', async (req, res) => {
-    const { type, termId, subjectId, classId } = body(req)
-    res.json(await bus.reports.preview(req.actor, { type, termId, subjectId, classId }))
+    const { type, termId, subjectId, classId, level } = body(req)
+    res.json(await bus.reports.preview(req.actor, { type, termId, subjectId, classId, level }))
   })
   router.post('/reports', async (req, res) => {
-    const { type, termId, subjectId, classId, key } = body(req)
-    res.status(201).json(await bus.reports.createSnapshot(req.actor, { type, termId, subjectId, classId, key }))
+    const { type, termId, subjectId, classId, level, key } = body(req)
+    res.status(201).json(await bus.reports.createSnapshot(req.actor, { type, termId, subjectId, classId, level, key }))
   })
   router.get('/reports', async (req, res) => {
     res.json(await bus.reports.listSnapshots(req.actor, { type: req.query.type, termId: parseId(req.query.termId, 'termId'),
@@ -139,6 +191,10 @@ export function adminRoutes({ bus, requireSession }) {
   router.patch('/accounts/:id', async (req, res) => {
     const { username, name, email, version } = body(req)
     res.json(await bus.directory.updateAccount(req.actor, parseId(req.params.id, 'id'), { username, name, email, version }))
+  })
+  router.post('/accounts/:id/password', async (req, res) => {
+    const { version, unlock } = body(req)
+    res.json(await bus.accounts.issuePassword(req.actor, parseId(req.params.id, 'id'), { version, unlock }))
   })
   router.put('/accounts/:id/status', async (req, res) => {
     const { locked, version } = body(req)

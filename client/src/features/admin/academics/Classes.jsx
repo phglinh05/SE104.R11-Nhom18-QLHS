@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { Alert, Button, Checkbox } from 'antd'
-import { useParams } from 'react-router-dom'
+import { Alert, Button, Checkbox, Popconfirm } from 'antd'
+import { useNavigate, useParams } from 'react-router-dom'
 import navigation from '../../../styles/navigation.module.css'
 import { AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SearchField, SelectField } from './academicUi.jsx'
-import { assignRoster, currentRules, find, normalize } from './academicData.js'
+import { assignRoster, currentRules, find, fitsLevel, normalize, removeClass } from './academicData.js'
+import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
+import { Promotion } from './Promotion.jsx'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import shared from './Academics.module.css'
 import styles from './Classes.module.css'
@@ -16,7 +19,14 @@ function Capacity({ size, limit }) {
   return size > limit ? <span className={styles.over}>Vượt {size - limit}</span> : limit - size
 }
 
-function ClassRegister({ data, query }) {
+function DeleteClass({ group, save, onDeleted, ...props }) {
+  return <Popconfirm title={'Xóa lớp ' + group.name + '?'} description="Phân công giáo viên của lớp cũng bị xóa. Lớp còn học sinh hoặc đã có trong báo cáo thì không xóa được."
+    okText="Xóa" cancelText="Hủy" onConfirm={async () => { if (await save(current => removeClass(current, group.id))) onDeleted?.() }}>
+    <Button danger {...props}>Xóa</Button>
+  </Popconfirm>
+}
+
+function ClassRegister({ data, save, query }) {
   const limit = currentRules(data).capacity
   const [level, setLevel] = useState('')
   const [search, setSearch] = useState('')
@@ -60,12 +70,14 @@ function ClassRegister({ data, query }) {
           { title: 'Giáo viên chủ nhiệm', sorter: (a, b) => compare(a.teacher, b.teacher), render: (_, row) => row.teacher || 'Chưa phân công' },
           { title: 'Sĩ số', align: 'right', width: 100, sorter: (a, b) => a.size - b.size, render: (_, row) => row.size + '/' + limit },
           { title: 'Còn trống', align: 'right', width: 100, render: (_, row) => <Capacity size={row.size} limit={limit} /> },
+          { title: 'Thao tác', width: 90, align: 'right', render: (_, row) => <DeleteClass type="link" group={row} save={save} /> },
         ]} />
     </section>
   </>
 }
 
-function ClassRecord({ group, data }) {
+function ClassRecord({ group, data, save }) {
+  const navigate = useNavigate()
   const limit = currentRules(data).capacity
   const roster = data.students.filter(student => student.classId === group.id)
   const teacher = find(data.teachers, group.homeroom)
@@ -84,6 +96,7 @@ function ClassRecord({ group, data }) {
         <AcademicLink to="teacherAssignments" query={{ view: 'homeroom', classId: group.id }}>Phân công chủ nhiệm</AcademicLink>
         <AcademicLink to="grades" query={{ classId: group.id }}>Bảng điểm lớp</AcademicLink>
         <AcademicLink to="subjects" query={{ classId: group.id }}>Danh mục môn học</AcademicLink>
+        <DeleteClass group={group} save={save} onDeleted={() => navigate(devWorkspacePath('ADMIN', 'classes'))} />
       </div>
     </header>
     <section className={styles.register} aria-label="Danh sách thành viên">
@@ -108,16 +121,17 @@ function ClassAssignment({ data, save, query }) {
   const [search, setSearch] = useState('')
   const [checked, setChecked] = useState(() => {
     const candidate = find(data.students, query.get('studentId'))
-    return candidate && !candidate.classId ? [candidate.id] : []
+    return candidate && !candidate.classId && fitsLevel(candidate, preselectedClass?.level) ? [candidate.id] : []
   })
   const [draft, setDraft] = useState([])
   const [feedback, setFeedback] = useState(null)
+  const [submit, saving] = useSaving(save)
   const unsaved = draft.length > 0 || checked.length > 0
   const { confirmLeave } = useUnsavedChanges(unsaved, 'Danh sách xếp lớp có thay đổi chưa lưu. Rời màn hình?')
 
   const group = find(data.classes, classId)
   const members = data.students.filter(row => row.classId === classId)
-  const eligible = data.students.filter(row => !row.classId && !draft.includes(row.id))
+  const eligible = data.students.filter(row => !row.classId && fitsLevel(row, group?.level) && !draft.includes(row.id))
   const available = eligible.filter(row => matches(row.id + ' ' + row.name, search))
   const projected = members.length + draft.length
   const selected = eligible.filter(row => checked.includes(row.id))
@@ -147,8 +161,8 @@ function ClassAssignment({ data, save, query }) {
     setFeedback(null)
   }
 
-  function commit() {
-    if (!save(current => assignRoster(current, classId, draft))) return
+  async function commit() {
+    if (!await submit(current => assignRoster(current, classId, draft))) return
     const count = draft.length
     clear()
     setFeedback({ type: 'success', title: 'Đã xếp lớp cho ' + count + ' học sinh.' })
@@ -208,7 +222,7 @@ function ClassAssignment({ data, save, query }) {
         </div>
         <div className={styles.commit}>
           <div className={shared.actions}>
-            <Button type="primary" disabled={!draft.length} onClick={commit}>Lưu danh sách lớp</Button>
+            <Button type="primary" loading={saving} disabled={!draft.length} onClick={() => void commit()}>Lưu danh sách lớp</Button>
             <Button disabled={!unsaved} onClick={clear}>Hủy thay đổi</Button>
           </div>
           {unsaved && <span role="status">{draft.length} bổ sung dự kiến · Chưa lưu</span>}
@@ -219,12 +233,13 @@ function ClassAssignment({ data, save, query }) {
   </>
 }
 
-export function Classes({ route, data, save, query }) {
+export function Classes({ route, data, save, query, year, reload }) {
   const { id } = useParams()
+  if (route === 'classPromotion') return <Promotion year={year} onChanged={reload} />
   if (route === 'classAssign') return <ClassAssignment data={data} save={save} query={query} />
   if (route === 'classDetail') {
     const group = find(data.classes, id)
-    return group ? <ClassRecord group={group} data={data} /> : <NoResults>Không tìm thấy lớp</NoResults>
+    return group ? <ClassRecord group={group} data={data} save={save} /> : <NoResults>Không tìm thấy lớp</NoResults>
   }
-  return <ClassRegister data={data} query={query} />
+  return <ClassRegister data={data} save={save} query={query} />
 }

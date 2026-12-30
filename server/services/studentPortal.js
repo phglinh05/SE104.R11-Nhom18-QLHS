@@ -1,6 +1,6 @@
 import { fail, id, required } from './foundation.js'
-import { provisionalStatus, semesterAverage, subjectAverage, termPolicy } from './results.js'
-import { pickTerm } from './adminDirectory.js'
+import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
+import { pickTerm, pickYear } from './adminDirectory.js'
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 
 // Các màn của học sinh (chỉ đọc). Học sinh chỉ xem được dữ liệu của mình, admin xem được tất cả.
@@ -15,7 +15,6 @@ function selfOnly(actor, studentId) {
 }
 
 const toNumber = value => (value == null ? null : Number(value))
-const fraction = value => (value === null ? null : value.numerator / value.denominator)
 
 function termRows(history) {
   return history.map(row => ({
@@ -33,7 +32,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
     name: row.TenMonHoc,
     shortScore: toNumber(row.Diem15Phut),
     periodScore: toNumber(row.Diem1Tiet),
-    average: fraction(averages[index]),
+    average: rounded(averages[index]),
     status: provisionalStatus(averages[index], policy),
   }))
   const semester = semesterAverage(averages)
@@ -44,7 +43,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
     policy: { subjectPass: Number(policy.subjectPass), semesterPass: Number(policy.semesterPass) },
     subjects,
     counts,
-    semester: { average: fraction(semester), status: provisionalStatus(semester, policy, semester === null ? null : averages) },
+    semester: { average: rounded(semester), status: provisionalStatus(semester, policy, semester === null ? null : averages) },
   }
 }
 
@@ -59,8 +58,12 @@ function progressOf(results) {
 // Không chọn kỳ thì lấy kỳ đang diễn ra của năm học gần nhất mà học sinh có xếp lớp.
 async function defaultTerm(db, terms, day) {
   if (!terms.length) return null
-  const current = pickTerm(await adminDirectoryRepository(db).terms(terms[0].yearId), day)
-  return terms.some(row => row.termId === current?.MaHocKy) ? current.MaHocKy : terms[0].termId
+  // Đã xếp lớp trước cho năm học mới thì vẫn xem năm đang học cho tới khi năm mới bắt đầu.
+  const directory = adminDirectoryRepository(db)
+  const year = pickYear((await directory.years()).filter(item => terms.some(row => row.yearId === item.MaNamHoc)), day)
+  const mine = terms.filter(row => row.yearId === year?.MaNamHoc)
+  const current = year && pickTerm(await directory.terms(year.MaNamHoc), day)
+  return (mine.find(row => row.termId === current?.MaHocKy) ?? mine[0] ?? terms[0]).termId
 }
 
 export function studentPortalServices(run, clock = today) {

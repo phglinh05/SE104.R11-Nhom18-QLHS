@@ -13,14 +13,18 @@ const fields = {
   class: ['version', 'active'],
   policy: ['minAge', 'maxAge', 'capacity', 'subjectPass', 'semesterPass'],
   report: ['reportId'],
+  schoolYear: ['startYear'],
+  permission: ['level'],
+  term: ['closed', 'subjectPass', 'semesterPass'],
 }
-const actions = new Set(['create', 'update', 'assign', 'unassign', 'lock', 'unlock', 'snapshot'])
+const actions = new Set(['create', 'update', 'assign', 'unassign', 'lock', 'unlock', 'snapshot', 'delete', 'leave', 'return', 'close', 'reopen',
+  'graduate', 'ungraduate'])
 function auditPayload(resource, values) {
   if (values == null) return null
   for (const [key, value] of Object.entries(values)) {
     if (!fields[resource].includes(key)) throw new TypeError('Invalid audit field')
     if (['shortScore', 'periodScore', 'subjectPass', 'semesterPass'].includes(key)) scoreDecimal(value)
-    else if (['locked', 'active'].includes(key) ? typeof value !== 'boolean' : value !== null && (!Number.isSafeInteger(value) || value < 0)) {
+    else if (['locked', 'active', 'closed'].includes(key) ? typeof value !== 'boolean' : value !== null && (!Number.isSafeInteger(value) || value < 0)) {
       throw new TypeError('Invalid audit value')
     }
   }

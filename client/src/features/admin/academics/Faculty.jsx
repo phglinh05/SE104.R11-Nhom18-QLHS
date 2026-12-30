@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react'
-import { Button, Input, Select, Tooltip, message } from 'antd'
+import { Alert, Button, Input, Popconfirm, Select, Tooltip, message } from 'antd'
 import { Link, useNavigate } from 'react-router-dom'
 import { OutlineIcon } from '../../../components/common/OutlineIcon.jsx'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SearchField, SelectField, SemesterOptions } from './academicUi.jsx'
-import { assignTeacher, find, newId, normalize, slotKey } from './academicData.js'
+import { assignTeacher, find, isClosedTerm, newId, normalize, slotKey } from './academicData.js'
+import { TeacherPermissions } from './TeacherPermissions.jsx'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
+
+const isActive = teacher => teacher.active !== false
 
 function TeachingCell({ label, value, options, gradebookUrl, disabled, onSave }) {
   const [editing, setEditing] = useState(false)
@@ -68,7 +72,7 @@ function Assignments({ data, save, query }) {
   const [filter, setFilter] = useState(query.get('status') ?? '')
   const [changed, setChanged] = useState(null)
   const [toast, toastContext] = message.useMessage()
-  const options = [{ value: '', label: 'Chưa phân công' }, ...data.teachers.map(row => ({ value: row.id, label: row.name }))]
+  const options = [{ value: '', label: 'Chưa phân công' }, ...data.teachers.filter(isActive).map(row => ({ value: row.id, label: row.name }))]
   const groups = data.classes.filter(row => (!level || row.level === level) && (!classId || row.id === classId))
   const subjects = data.subjects.filter(row => (!subjectId || row.id === subjectId) && (row.active ||
     groups.some(group => data.assignments[slotKey(group.id, row.id, term)])))
@@ -80,12 +84,13 @@ function Assignments({ data, save, query }) {
     if (subject) {
       return <TeachingCell key={slotKey(group.id, subject.id, term)}
         label={group.name + ' · ' + subject.name}
-        value={value} options={options} disabled={!subject.active}
+        value={value} options={!value || options.some(option => option.value === value) ? options
+          : [...options, { value, label: find(data.teachers, value)?.name + ' (đã ngừng)' }]} disabled={!subject.active || isClosedTerm(data, term)}
         gradebookUrl={value ? devWorkspacePath('ADMIN', 'gradeEntry', {
           query: { classId: group.id, subjectId: subject.id, semester: term },
         }) : undefined}
-        onSave={teacherId => {
-          if (save(current => assignTeacher(current, { classId: group.id, subjectId: subject.id, term, teacherId }),
+        onSave={async teacherId => {
+          if (await save(current => assignTeacher(current, { classId: group.id, subjectId: subject.id, term, teacherId }),
             error => toast.error(error))) toast.success('Đã lưu phân công.')
         }}
       />
@@ -93,15 +98,16 @@ function Assignments({ data, save, query }) {
     const key = group.id
     return <div className={styles.assignmentCell}>
       <select aria-label={group.name + ' · Chủ nhiệm'} value={value}
-        aria-invalid={changed?.key === key && !changed.ok}
-        onChange={event => {
+        aria-invalid={changed?.key === key && changed.ok === false} disabled={changed?.key === key && changed.ok === undefined}
+        onChange={async event => {
           const teacherId = event.target.value
-          setChanged({ key, ok: save(current => assignTeacher(current, { classId: group.id, term, teacherId })) })
+          setChanged({ key })
+          setChanged({ key, ok: await save(current => assignTeacher(current, { classId: group.id, term, teacherId })) })
         }}>
         <option value="">Chưa phân công</option>
-        {data.teachers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+        {data.teachers.filter(row => isActive(row) || row.id === value).map(row => <option key={row.id} value={row.id}>{row.name}{isActive(row) ? '' : ' (đã ngừng)'}</option>)}
       </select>
-      {changed?.key === key && <small role="status">{changed.ok ? 'Đã lưu' : 'Chưa lưu'}</small>}
+      {changed?.key === key && <small role="status">{changed.ok === undefined ? 'Đang lưu…' : changed.ok ? 'Đã lưu' : 'Chưa lưu'}</small>}
     </div>
   }
   return <>
@@ -128,6 +134,7 @@ function Assignments({ data, save, query }) {
           <option value="">Tất cả</option>{data.teachers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
         </SelectField>}
       </AcademicToolbar>
+      {!homeroom && isClosedTerm(data, term) && <Alert type="info" showIcon title={'Học kỳ ' + term + ' đã chốt. Phân công chỉ để xem.'} />}
       {homeroom ? <AcademicLedger rowKey="id" pagination={false} scroll={{ x: 480 }} dataSource={groups.filter(row => visible(row.homeroom))} columns={[
         { title: 'Lớp', className: styles.recordName, render: (_, row) => <AcademicLink to="classDetail" id={row.id}>{row.name}</AcademicLink> },
         { title: 'Khối', dataIndex: 'level' },
@@ -149,11 +156,12 @@ function TeacherForm({ teacher, save }) {
   const [name, setName] = useState(teacher?.name ?? '')
   const [email, setEmail] = useState(teacher?.email ?? '')
   const navigate = useNavigate()
+  const [submit, saving] = useSaving(save)
   const { afterSave } = useUnsavedChanges(name !== (teacher?.name ?? '') || email !== (teacher?.email ?? ''), 'Hồ sơ giáo viên có thay đổi chưa lưu. Rời biểu mẫu?')
-  return <form className={styles.paperForm} onSubmit={event => {
+  return <form className={styles.paperForm} onSubmit={async event => {
     event.preventDefault()
     const id = teacher?.id ?? newId('GV')
-    if (save(current => {
+    if (await submit(current => {
       if (!name.trim() || !email.trim()) throw new Error('Nhập họ tên và email.')
       if (current.teachers.some(row => row.id !== id && normalize(row.email) === normalize(email))) throw new Error('Email đã tồn tại.')
       const row = { ...teacher, id, name: name.trim(), email: email.trim() }
@@ -164,12 +172,12 @@ function TeacherForm({ teacher, save }) {
       <label className={styles.field}>Họ và tên<Input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
       <label className={styles.field}>Email<Input required type="email" maxLength={150} value={email} onChange={event => setEmail(event.target.value)} /></label>
     </div>
-    <div className={styles.actions}><Button htmlType="submit" type="primary">Lưu hồ sơ</Button>
+    <div className={styles.actions}><Button htmlType="submit" type="primary" loading={saving}>Lưu hồ sơ</Button>
       <AcademicLink to="teachers" query={teacher ? { teacherId: teacher.id } : undefined}>Hủy</AcademicLink></div>
   </form>
 }
 
-export function Faculty({ route, data, save, query }) {
+export function Faculty({ route, data, save, query, dto, reload }) {
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState(query.get('semester') === '2' ? '2' : '1')
   if (route === 'teacherAssignments') return <Assignments data={data} save={save} query={query} />
@@ -183,8 +191,15 @@ export function Faculty({ route, data, save, query }) {
     <TeacherForm teacher={teacher} save={save} />
   </>
   if (teacher) return <>
-    <Heading record title={teacher.name} actions={<AcademicLink primary to="teachers" query={{ teacherId: id, view: 'edit' }}>Chỉnh sửa hồ sơ</AcademicLink>}>
-      <p>{teacher.id} · {teacher.email}</p>
+    <Heading record title={teacher.name} actions={<>
+      <AcademicLink primary to="teachers" query={{ teacherId: id, view: 'edit' }}>Chỉnh sửa hồ sơ</AcademicLink>
+      <Popconfirm title={isActive(teacher) ? 'Ngừng hoạt động giáo viên này?' : 'Cho giáo viên hoạt động lại?'}
+        description={isActive(teacher) ? 'Giáo viên không đăng nhập và không được phân công mới. Các lớp đang phụ trách cần phân công lại cho người khác.' : 'Giáo viên đăng nhập và được phân công trở lại.'}
+        onConfirm={() => save(current => ({ ...current,
+          teachers: current.teachers.map(row => row.id === id ? { ...row, active: !isActive(row) } : row) }))}>
+        <Button danger={isActive(teacher)}>{isActive(teacher) ? 'Ngừng hoạt động' : 'Hoạt động lại'}</Button>
+      </Popconfirm></>}>
+      <p>{teacher.id} · {teacher.email} · {isActive(teacher) ? 'Đang hoạt động' : 'Ngừng hoạt động'}</p>
     </Heading>
     <section className={styles.dataSurface}>
       <AcademicToolbar actions={<AcademicLink to="teacherAssignments" query={{ view: 'homeroom' }}>Phân công chủ nhiệm</AcademicLink>}><h2>Lớp chủ nhiệm</h2></AcademicToolbar>
@@ -204,6 +219,7 @@ export function Faculty({ route, data, save, query }) {
         { title: 'Bảng điểm', render: (_, row) => <AcademicLink to="gradeEntry" query={{ classId: row.classId, subjectId: row.subjectId, semester: term }}>Mở bảng điểm</AcademicLink> },
       ]} />
     </section>
+    {dto && <TeacherPermissions teacher={teacher} data={data} dto={dto} reload={reload} term={term} />}
     <AcademicLink to="teachers">Về hồ sơ giáo viên</AcademicLink>
   </>
   const roster = data.teachers.filter(row => normalize(row.name + ' ' + row.id + ' ' + row.email).includes(normalize(search)))
@@ -221,8 +237,10 @@ export function Faculty({ route, data, save, query }) {
         { title: 'Mã giáo viên', dataIndex: 'id', width: 100, className: styles.identifier },
         { title: 'Họ và tên', className: styles.recordName, sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, row) => <AcademicLink to="teachers" query={{ teacherId: row.id, semester: term }}>{row.name}</AcademicLink> },
         { title: 'Email', dataIndex: 'email' },
+        { title: 'Trạng thái', render: (_, row) => isActive(row) ? 'Đang hoạt động' : 'Ngừng hoạt động' },
         { title: 'Lớp chủ nhiệm', render: (_, row) => data.classes.find(group => group.homeroom === row.id)?.name ?? '—' },
         { title: 'Phân công giảng dạy', align: 'right', render: (_, row) => teaching.filter(([, value]) => value === row.id).length },
+        ...(dto ? [{ title: 'Quyền bổ sung', align: 'right', render: (_, row) => data.permissions.filter(item => item.teacherId === row.id && item.term === term).length }] : []),
       ]} />
     </section>
   </>

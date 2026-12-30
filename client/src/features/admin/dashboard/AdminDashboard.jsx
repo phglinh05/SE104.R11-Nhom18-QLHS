@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Button, message, Tooltip } from 'antd'
+import { Alert, Button, message, Tooltip } from 'antd'
 import { Link, useNavigate } from 'react-router-dom'
 import { DataTable, ErrorState, InstitutionalResourceHub } from '../../../components/common'
 import { OutlineIcon } from '../../../components/common/OutlineIcon.jsx'
 import { devRoutes, devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import { dashboardData, grades, recentReports, semesterLabel } from './adminDashboardData.js'
 import { readAcademicData } from '../academics/academicData.js'
+import { useServerAcademicData } from '../academics/useServerAcademicData.js'
+import { useApiToken } from '../../../api/useApiToken.js'
+import { YearField } from '../academics/YearField.jsx'
 import { useAcademicSnapshot } from '../academics/useAcademicSnapshot.js'
 import { Heading, SelectField, SemesterField } from '../academics/academicUi.jsx'
 import { ReviewDataDialog } from '../../../pages/dev/ReviewDataDialog.jsx'
@@ -87,9 +90,23 @@ function StackedBar({ data, keys }) {
   )
 }
 
+// Đã đăng nhập máy chủ thì số liệu lấy từ MySQL; chưa đăng nhập thì dùng dữ liệu demo trong trình duyệt.
 export default function AdminDashboard() {
-  const navigate = useNavigate()
+  const token = useApiToken()
+  const remote = useServerAcademicData(Boolean(token))
   const [{ data, loadError }, setSnapshot] = useAcademicSnapshot()
+  if (token) {
+    if (remote.data) return <DashboardView data={remote.data} yearField={<YearField remote={remote} />} />
+    if (remote.status === 'loading') return <><Heading title="Tổng quan" /><Alert type="info" showIcon title="Đang tải dữ liệu từ máy chủ…" /></>
+    return <><Heading title="Tổng quan" /><ErrorState title={remote.error ?? 'Không tải được dữ liệu từ máy chủ.'} onRetry={() => void remote.reload()} /></>
+  }
+  if (loadError) return <><Heading title="Tổng quan" />
+    <ErrorState title="Không đọc được dữ liệu học vụ" onRetry={() => setSnapshot(readAcademicData())} /></>
+  return <DashboardView data={data} demo />
+}
+
+function DashboardView({ data, yearField, demo = false }) {
+  const navigate = useNavigate()
   const [semester, setSemester] = useState(1)
   const [progressGrade, setProgressGrade] = useState('all')
   const [termGrade, setTermGrade] = useState('all')
@@ -148,13 +165,11 @@ export default function AdminDashboard() {
     },
   ]
 
-  if (loadError) return <><Heading title="Tổng quan" />
-    <ErrorState title="Không đọc được dữ liệu học vụ" onRetry={() => setSnapshot(readAcademicData())} /></>
-
   return (
     <>
       <div className={styles.heading}>
         <h1>Tổng quan nhà trường</h1>
+        {yearField}
         <SemesterField value={String(semester)} onChange={event => setSemester(Number(event.target.value))} />
       </div>
 
@@ -261,7 +276,7 @@ export default function AdminDashboard() {
           label,
           actions: actions.map(([label, key]) => ({ label, href: adminPath(key, { semester }), internal: true })),
         })),
-        ...(import.meta.env.DEV ? [{
+        ...(import.meta.env.DEV && demo ? [{
           label: 'Xem trước workspace',
           actions: [
             { label: 'Developer Resource Hub', href: devRoutes.root, internal: true },

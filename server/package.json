@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node --watch --env-file=.env index.js",
     "start": "node --env-file=.env index.js",
-    "test": "node --test --test-isolation=none test/business.test.js test/mysql.test.js test/transaction.test.js test/http.test.js test/auth.mysql.test.js",
+    "test": "node --test --test-isolation=none test/business.test.js test/mysql.test.js test/transaction.test.js test/http.test.js test/auth.mysql.test.js test/schoolYear.mysql.test.js test/permissions.mysql.test.js",
     "db:migrate": "node --env-file=.env mysql/migrate.js"
   },
   "dependencies": {

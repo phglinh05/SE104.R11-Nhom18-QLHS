@@ -1,6 +1,7 @@
 import { academicRepository, scoreDecimal } from '../repositories/academic.js'
 import { administrationRepository } from '../repositories/administration.js'
 import { appendAudit } from '../repositories/audit.js'
+import { teacherPermissionRepository } from '../repositories/teacherPermissions.js'
 import { databaseErrorKind, inTransaction } from '../repositories/transaction.js'
 
 export class BusinessError extends Error {
@@ -139,12 +140,21 @@ export async function requireActiveOffering(admin, termId, subjectId) {
   }
 }
 
-export async function teacherScope({ actor, academic, admin }, termId) {
+// Kỳ đã chốt vẫn xem được theo phân công của kỳ đó; mọi thao tác ghi bị classTerm chặn.
+// Phạm vi xem của giáo viên = phân công giảng dạy, chủ nhiệm và quyền bổ sung do Admin cấp (`granted`).
+export async function teacherScope({ actor, academic, admin, db }, termId) {
   const term = required(await academic.findTerm(id(termId, 'term')), 'Term not found')
-  if (term.DaChot) fail('PENDING_APPROVAL', 'Historical teacher scope requires an approved effective-date policy')
   const slots = await academic.teachingSlots(actor.profileId, termId)
   const homerooms = await admin.homeroomClasses(actor.profileId, term.MaNamHoc)
-  return { slots, homerooms }
+  const grants = await teacherPermissionRepository(db).ofTeacher(actor.profileId, termId)
+  for (const { MaLop, TenLop, MaMonHoc, TenMonHoc, MaHocKy } of grants) {
+    if (MaMonHoc === null) {
+      if (!homerooms.some(row => row.MaLop === MaLop)) homerooms.push({ MaLop, TenLop, granted: true })
+    } else if (!slots.some(row => row.MaLop === MaLop && row.MaMonHoc === MaMonHoc)) {
+      slots.push({ MaLop, MaMonHoc, MaHocKy, TenLop, TenMonHoc, granted: true })
+    }
+  }
+  return { slots, homerooms, grants }
 }
 
 export function canReadClass(scope, classId, subjectId) {

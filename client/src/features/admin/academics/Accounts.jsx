@@ -3,6 +3,8 @@ import { Button, Input, message, Popconfirm } from 'antd'
 import { AcademicLedger, AcademicLink, AcademicToolbar, FieldFeedback, Heading, SearchField, SelectField } from './academicUi.jsx'
 import { accountErrors, accountIdentity, accountProfile, accountsOf, roles, saveAccount, setAccountLocked } from './accountData.js'
 import { newId, normalize } from './academicData.js'
+import { PasswordIssue } from './PasswordIssue.jsx'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import shared from './Academics.module.css'
 import styles from './SystemAdministration.module.css'
@@ -13,6 +15,7 @@ function AccountForm({ data, account, save, role, onClose }) {
   const initial = account ?? blank
   const [draft, setDraft] = useState(initial)
   const [attempted, setAttempted] = useState(false)
+  const [submit, saving] = useSaving(save)
   const dirty = Object.keys(blank).some(key => draft[key] !== initial[key])
   const { confirmLeave } = useUnsavedChanges(dirty, 'Tài khoản có thay đổi chưa lưu. Rời biểu mẫu?')
   const errors = attempted ? accountErrors(data, draft) : {}
@@ -27,12 +30,12 @@ function AccountForm({ data, account, save, role, onClose }) {
       <FieldFeedback id={'account-' + key} error={errors[key]} />
     </label>
   }
-  return <form className={styles.accountForm} noValidate onSubmit={event => {
+  return <form className={styles.accountForm} noValidate onSubmit={async event => {
     event.preventDefault()
     setAttempted(true)
     if (Object.keys(accountErrors(data, draft)).length) return
     const id = account?.id ?? newId('TK')
-    if (save(current => saveAccount(current, { ...draft, id }, role))) onClose(id, true)
+    if (await submit(current => saveAccount(current, { ...draft, id }, role))) onClose(id, true)
   }}>
     <h2>{account ? 'Chỉnh sửa tài khoản' : 'Thêm tài khoản'}</h2>
     <div className={styles.accountFields}>
@@ -55,12 +58,12 @@ function AccountForm({ data, account, save, role, onClose }) {
         </label>
       </>}
     </div>
-    <div className={shared.actions}><Button type="primary" htmlType="submit" disabled={Boolean(account && !dirty)}>Lưu tài khoản</Button>
+    <div className={shared.actions}><Button type="primary" htmlType="submit" loading={saving} disabled={Boolean(account && !dirty)}>Lưu tài khoản</Button>
       <Button onClick={() => confirmLeave(() => onClose(account?.id))}>Hủy</Button></div>
   </form>
 }
 
-export function Accounts({ data, save, role }) {
+export function Accounts({ data, save, role, dto, reload, accountId }) {
   const accounts = accountsOf(data)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
@@ -95,6 +98,7 @@ export function Accounts({ data, save, role }) {
           : <AcademicLink to="studentDetail" id={selected.profileId}>{selected.profileId}</AcademicLink>}</dd></div>}
       </dl>
       <div className={shared.actions}><Button onClick={() => setEditor(selected.id)}>Chỉnh sửa</Button>
+        {dto && selected.id !== accountId && <PasswordIssue key={selected.id} account={selected} dto={dto} reload={reload} />}
         <Button type="text" onClick={() => setViewId('')}>Đóng chi tiết</Button></div>
     </section>}
     <section className={shared.dataSurface}>
@@ -118,8 +122,8 @@ export function Accounts({ data, save, role }) {
           { title: 'Hồ sơ', width: 88, render: (_, row) => row.profileId || '—' },
           { title: 'Trạng thái', render: (_, row) => row.locked ? 'Đã khóa' : 'Hoạt động' },
           { title: 'Thao tác', render: (_, row) => <Popconfirm title={row.locked ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?'}
-            onConfirm={() => {
-              if (save(current => setAccountLocked(current, row.id, !row.locked, role))) {
+            onConfirm={async () => {
+              if (await save(current => setAccountLocked(current, row.id, !row.locked, role))) {
                 toast.success(row.locked ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.')
               }
             }}><Button type="link" disabled={editor !== null}>{row.locked ? 'Mở khóa' : 'Khóa'}</Button></Popconfirm> },

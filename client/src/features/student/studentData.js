@@ -1,5 +1,5 @@
 import { accountIdentity, accountsOf } from '../admin/academics/accountData.js'
-import { currentRules, find, markKey, semesterResult, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { currentRules, find, markKey, reaches, semesterResult, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
 
 export function studentView(data, studentId, term) {
   const student = find(data.students, studentId)
@@ -8,12 +8,12 @@ export function studentView(data, studentId, term) {
 
   const group = find(data.classes, student.classId)
   const homeroom = group?.homeroom ? find(data.teachers, group.homeroom)?.name : undefined
-  const policy = currentRules(data)
+  const policy = currentRules(data, term)
   const counts = { pass: 0, fail: 0, missing: 0 }
   const results = data.subjects.filter(subject => subject.active).map(subject => {
     const pair = data.marks[markKey(student.id, subject.id, term)]
     const average = subjectAverage(pair)
-    const status = average == null ? 'missing' : average >= policy.subjectPass ? 'pass' : 'fail'
+    const status = average == null ? 'missing' : reaches(average, policy.subjectPass) ? 'pass' : 'fail'
     counts[status]++
     return { id: subject.id, name: subject.name, shortScore: pair?.[0], periodScore: pair?.[1], average, status }
   })

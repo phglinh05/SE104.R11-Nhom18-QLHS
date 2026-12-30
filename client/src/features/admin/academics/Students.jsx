@@ -1,10 +1,13 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
-import { Button, Input } from 'antd'
+import { Button, Input, Popconfirm } from 'antd'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { apiMessage, http } from '../../../api/http.js'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import navigation from '../../../styles/navigation.module.css'
 import { AcademicDocument, AcademicLedger, AcademicLink, AcademicToolbar, FieldFeedback, Heading, NoResults, PrintButton, SearchField, SelectField, SemesterOptions } from './academicUi.jsx'
-import { currentRules, displayScore, find, gradeLevels, markKey, newId, normalize, semesterResult, subjectAverage, validateStudent } from './academicData.js'
+import { classIn, countedIn, currentRules, displayScore, find, gradeLevels, hasFinished, hasMarks, leaveReasons, markKey, newId, normalize, semesterResult, setStudentLeave, subjectAverage, transferStudent, validateStudent } from './academicData.js'
+import { feId } from './serverAcademicData.js'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import shared from './Academics.module.css'
 import styles from './Students.module.css'
@@ -15,7 +18,10 @@ const blank = { name: '', birth: '', email: '', address: '', gender: 'Nữ' }
 const dateLabel = value => value.split('-').reverse().join('/')
 const compare = (a, b) => a.localeCompare(b, 'vi', { numeric: true })
 const pageSize = 8
-const views = [['', 'Tất cả học sinh'], ['assigned', 'Đã xếp lớp'], ['unassigned', 'Chưa xếp lớp']]
+const views = [['', 'Tất cả học sinh'], ['assigned', 'Đã xếp lớp'], ['unassigned', 'Chưa xếp lớp'], ['graduated', 'Tốt nghiệp'], ['left', 'Đã nghỉ']]
+const noteLabels = { 'Nghỉ học': 'Ghi chú', 'Chuyển trường': 'Trường chuyển đến', 'Buộc thôi học': 'Số quyết định, lý do' }
+// Chữ hiện ở cột Lớp khi học sinh không học lớp nào trong năm đang xem
+const outsideClass = student => student.left?.reason ?? (student.graduated ? 'Đã tốt nghiệp' : hasFinished(student) ? 'Hoàn thành lớp 12' : 'Chưa xếp lớp')
 
 function Section({ title, children, sectionRef }) {
   return <section className={styles.section} ref={sectionRef}>
@@ -29,11 +35,12 @@ function StudentForm({ student, data, save }) {
   const [form, setForm] = useState(initial)
   const [issue, setIssue] = useState(null)
   const navigate = useNavigate()
+  const [submitSave, saving] = useSaving(save)
   const dirty = Object.keys(blank).some(key => form[key] !== initial[key])
 
   const { afterSave } = useUnsavedChanges(dirty, 'Hồ sơ có thay đổi chưa lưu. Rời biểu mẫu?')
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const values = Object.fromEntries(Object.entries(blank).map(([key]) => [key, form[key].trim()]))
     const problem = validateStudent(values, data.students, student?.id, undefined, currentRules(data))
@@ -43,7 +50,7 @@ function StudentForm({ student, data, save }) {
       return
     }
     const id = student?.id ?? newId('HS')
-    const ok = save(current => {
+    const ok = await submitSave(current => {
       const latestProblem = validateStudent(values, current.students, student?.id, undefined, currentRules(current))
       if (latestProblem) throw new Error(latestProblem.message)
       return { ...current, students: student
@@ -86,7 +93,7 @@ function StudentForm({ student, data, save }) {
       <Section title="Thông tin liên hệ"><div className={styles.fields}>{contactFields.map(field)}</div></Section>
       <div className={styles.formActions}>
         <div className={shared.actions}>
-          <Button type="primary" htmlType="submit">Lưu hồ sơ</Button>
+          <Button type="primary" htmlType="submit" loading={saving}>Lưu hồ sơ</Button>
           <AcademicLink to={student ? 'studentDetail' : 'students'} id={student?.id}>Hủy</AcademicLink>
         </div>
         {dirty && <span className={styles.metadata} role="status">Có thay đổi chưa lưu</span>}
@@ -110,7 +117,82 @@ function ContactDetails({ student }) {
   </dl>
 }
 
-function StudentRecord({ student, data, query }) {
+// Chuyển lớp trong năm học: các học kỳ chưa kết thúc và điểm của các kỳ đó sang lớp mới.
+function TransferClass({ student, group, data, save }) {
+  const [target, setTarget] = useState('')
+  const [message, setMessage] = useState('')
+  const limit = currentRules(data).capacity
+  const graded = hasMarks(data, student.id)
+  const options = data.classes.filter(row => row.id !== group.id && (row.level === group.level || !graded))
+    .map(row => ({ ...row, size: data.students.filter(item => item.classId === row.id).length }))
+  const name = find(data.classes, target)?.name
+  return <div className={shared.actions}>
+    <SelectField aria-label="Lớp chuyển đến" value={target} onChange={event => { setTarget(event.target.value); setMessage('') }}>
+      <option value="">Chọn lớp chuyển đến</option>
+      {options.map(row => <option key={row.id} value={row.id} disabled={row.size >= limit}>{row.name} ({row.size}/{limit})</option>)}
+    </SelectField>
+    <Popconfirm title={'Chuyển ' + student.name + ' sang lớp ' + name + '?'} okText="Chuyển lớp" cancelText="Hủy"
+      description="Áp dụng cho các học kỳ chưa kết thúc. Điểm đã nhập đi theo học sinh sang lớp mới."
+      onConfirm={async () => { if (await save(current => transferStudent(current, student.id, target), setMessage)) setTarget('') }}>
+      <Button disabled={!target}>Chuyển lớp</Button>
+    </Popconfirm>
+    {message && <span role="alert">{message}</span>}
+  </div>
+}
+
+// Nghỉ học / chuyển trường / buộc thôi học: giữ hồ sơ và điểm, học kỳ đang học dở không xét kết quả, tài khoản bị khóa.
+function LeaveStatus({ student, data, save }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState(leaveReasons[0])
+  const [day, setDay] = useState(() => new Date().toLocaleDateString('sv-SE'))
+  const [note, setNote] = useState('')
+  const [message, setMessage] = useState('')
+  const apply = async leave => { if (await save(current => setStudentLeave(current, student.id, leave), setMessage)) { setOpen(false); setMessage('') } }
+  if (student.left) {
+    const className = find(data.classes, student.left.classId)?.name
+    return <div className={shared.actions}>
+      <span>{student.left.reason} từ ngày {dateLabel(student.left.date)}{student.left.note && ' · ' + noteLabels[student.left.reason] + ': ' + student.left.note}{className && ' · Lớp trước khi nghỉ: ' + className}</span>
+      <Popconfirm title={student.name + ' đi học lại?'} okText="Đi học lại" cancelText="Hủy"
+        description="Học sinh trở về lớp trước khi nghỉ. Tài khoản cần mở khóa lại ở trang Tài khoản." onConfirm={() => apply(null)}>
+        <Button>Đi học lại</Button>
+      </Popconfirm>
+    </div>
+  }
+  if (!open) return <div className={shared.actions}><span>Đang học</span><Button danger onClick={() => setOpen(true)}>Cho nghỉ / chuyển trường</Button></div>
+  return <div className={shared.actions}>
+    <SelectField label="Lý do" value={reason} onChange={event => setReason(event.target.value)}>{leaveReasons.map(item => <option key={item}>{item}</option>)}</SelectField>
+    <label className={shared.field}>Ngày nghỉ<Input type="date" value={day} onChange={event => setDay(event.target.value)} /></label>
+    <label className={shared.field}>{noteLabels[reason]}<Input value={note} maxLength={200} onChange={event => setNote(event.target.value)} /></label>
+    <Popconfirm title={'Xác nhận ' + student.name + ' ' + reason.toLowerCase() + '?'} okText="Xác nhận" cancelText="Hủy"
+      description="Học kỳ đang học không xét kết quả và không tính vào sĩ số lớp. Hồ sơ, điểm và báo cáo đã lưu được giữ. Tài khoản bị khóa."
+      onConfirm={() => apply({ date: day, reason, note: note.trim() })}><Button danger type="primary">Lưu</Button></Popconfirm>
+    <Button onClick={() => { setOpen(false); setMessage('') }}>Hủy</Button>
+    {message && <span role="alert">{message}</span>}
+  </div>
+}
+
+// Đã xác nhận tốt nghiệp ở trang Xét lên lớp; hủy được khi ghi nhầm.
+function GraduationStatus({ student, dto, reload }) {
+  const [message, setMessage] = useState('')
+  async function undo() {
+    try {
+      const server = dto.students.find(row => feId('student', row.id) === student.id)
+      await http.delete('/students/' + server.id + '/graduation', { params: { version: server.version } })
+      setMessage('')
+    } catch (problem) {
+      setMessage(apiMessage(problem))
+    }
+    await reload()
+  }
+  return <div className={shared.actions}>
+    <span>Đã tốt nghiệp, xác nhận ngày {dateLabel(student.graduated)}</span>
+    <Popconfirm title={'Hủy xác nhận tốt nghiệp của ' + student.name + '?'} okText="Hủy xác nhận" cancelText="Đóng"
+      description="Chỉ dùng khi ghi nhầm. Tài khoản cần mở khóa lại ở trang Tài khoản." onConfirm={undo}><Button>Hủy xác nhận</Button></Popconfirm>
+    {message && <span role="alert">{message}</span>}
+  </div>
+}
+
+function StudentRecord({ student, data, save, query, dto, reload }) {
   const [term, setTerm] = useState(query.get('semester') === '2' ? '2' : '1')
   const { state } = useLocation()
   const showResults = query.get('view') === 'results'
@@ -125,7 +207,8 @@ function StudentRecord({ student, data, query }) {
       <h1>{student.name}</h1>
       <dl className={styles.identity}>
         <div><dt>Mã học sinh</dt><dd className={styles.numeric}>{student.id}</dd></div>
-        <div><dt>Lớp hiện tại</dt><dd>{group?.name ?? 'Chưa xếp lớp'}</dd></div>
+        <div><dt>Lớp hiện tại</dt><dd>{group?.name ?? outsideClass(student)}</dd></div>
+        {student.repeats > 0 && <div><dt>Ở lại lớp</dt><dd>{student.repeats} lần</dd></div>}
       </dl>
       <div className={shared.actions}>
         <AcademicLink primary to="studentEdit" id={student.id}>Chỉnh sửa</AcademicLink>
@@ -141,17 +224,19 @@ function StudentRecord({ student, data, query }) {
       <Section title="Thông tin cá nhân"><PersonalDetails student={student} /></Section>
       <Section title="Thông tin liên hệ"><ContactDetails student={student} /></Section>
       <Section title="Thông tin lớp">
-        {group ? <AcademicLink to="classDetail" id={group.id}>Lớp {group.name} · Khối {group.level}</AcademicLink> :
-          <div className={shared.actions}><span>Chưa xếp lớp</span><AcademicLink to="classAssign" query={{ studentId: student.id }}>Xếp lớp học sinh</AcademicLink></div>}
+        {group ? <><AcademicLink to="classDetail" id={group.id}>Lớp {group.name} · Khối {group.level}</AcademicLink>
+          {!student.graduated && <TransferClass student={student} group={group} data={data} save={save} />}</> :
+          !student.left && !hasFinished(student) && <div className={shared.actions}><span>Chưa xếp lớp</span><AcademicLink to="classAssign" query={{ studentId: student.id }}>Xếp lớp học sinh</AcademicLink></div>}
+        {student.graduated ? <GraduationStatus student={student} dto={dto} reload={reload} /> : <LeaveStatus student={student} data={data} save={save} />}
       </Section>
       <Section title="Kết quả học tập" sectionRef={resultsRef}>
         <div className={styles.resultsToolbar}>
           <SelectField label="Học kỳ" value={term} onChange={event => setTerm(event.target.value)}>
             <SemesterOptions />
           </SelectField>
-          <span className={styles.numeric}>TBHK <strong>{displayScore(result.average)}</strong></span>
+          <span className={styles.numeric}>TBHK <strong>{student.left && !classIn(student, term) ? student.left.reason : displayScore(result.average)}</strong></span>
         </div>
-        <AcademicLedger pagination={false} rowKey="id" dataSource={data.subjects} columns={[
+        <AcademicLedger pagination={false} rowKey="id" dataSource={data.subjects.filter(subject => countedIn(subject, term) || data.marks[markKey(student.id, subject.id, term)])} columns={[
           { title: 'Môn học', dataIndex: 'name' },
           { title: 'TBM', align: 'right', render: (_, subject) => displayScore(subjectAverage(data.marks[markKey(student.id, subject.id, term)])) },
         ]} />
@@ -164,7 +249,7 @@ function StudentRecord({ student, data, query }) {
       <AcademicDocument title="Hồ sơ học sinh" meta={student.id + ' · ' + student.name}>
         <PersonalDetails student={student} />
         <ContactDetails student={student} />
-        <p>Lớp hiện tại · {group?.name ?? 'Chưa xếp lớp'}</p>
+        <p>Lớp hiện tại · {group?.name ?? outsideClass(student)}</p>
       </AcademicDocument>
     </div>
   </div>
@@ -183,13 +268,14 @@ function StudentRegister({ data, query }) {
     const group = find(data.classes, row.classId)
     return normalize([row.name, row.id, group?.name, row.classId].join(' ')).includes(needle) &&
       (!level || group?.level === level) && (!classId || row.classId === classId) &&
-      (!status || (status === 'unassigned' ? !row.classId : Boolean(row.classId)))
+      (!status || (status === 'left' ? row.left : status === 'graduated' ? row.graduated : status === 'unassigned' ? !row.classId && !row.left && !hasFinished(row) : row.classId))
   })
+  const average = term => (_, row) => classIn(row, term) ? displayScore(semesterResult(data, row.id, term).average, 'Chưa đủ điểm') : row.left?.reason ?? '—'
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)))
   function changeView(value) {
     setStatus(value)
     setPage(1)
-    if (value === 'unassigned') {
+    if (['unassigned', 'graduated', 'left'].includes(value)) {
       setLevel('')
       setClassId('')
     }
@@ -219,7 +305,7 @@ function StudentRegister({ data, query }) {
       </AcademicToolbar>
       <AcademicLedger rowKey="id" dataSource={rows} loading={search !== deferredSearch}
         pagination={{ pageSize, current: currentPage, onChange: setPage, hideOnSinglePage: true, showSizeChanger: false }}
-        scroll={{ x: 680 }} locale={{ emptyText: <NoResults>{data.students.length ? 'Không có hồ sơ phù hợp với bộ lọc' : 'Chưa có hồ sơ học sinh'}</NoResults> }}
+        scroll={{ x: 900 }} locale={{ emptyText: <NoResults>{data.students.length ? 'Không có hồ sơ phù hợp với bộ lọc' : 'Chưa có hồ sơ học sinh'}</NoResults> }}
         columns={[
           { title: 'STT', width: 54, align: 'right', className: styles.metadata, render: (_, row, i) => (currentPage - 1) * pageSize + i + 1 },
           { title: 'Mã học sinh', width: 120, dataIndex: 'id', className: styles.metadata, sorter: (a, b) => compare(a.id, b.id) },
@@ -227,21 +313,23 @@ function StudentRegister({ data, query }) {
             render: (_, row) => <AcademicLink to="studentDetail" id={row.id}>{row.name}</AcademicLink> },
           { title: 'Giới tính', width: 85, dataIndex: 'gender' },
           { title: 'Ngày sinh', width: 116, className: styles.numeric, sorter: (a, b) => compare(a.birth, b.birth), render: (_, row) => dateLabel(row.birth) },
-          { title: 'Lớp', width: 120, sorter: (a, b) => compare(a.classId, b.classId), render: (_, row) => find(data.classes, row.classId)?.name ?? 'Chưa xếp lớp' },
+          { title: 'Lớp', width: 120, sorter: (a, b) => compare(a.classId, b.classId), render: (_, row) => find(data.classes, row.classId)?.name ?? outsideClass(row) },
+          { title: 'TB học kỳ I', width: 110, align: 'right', render: average('1') },
+          { title: 'TB học kỳ II', width: 110, align: 'right', render: average('2') },
           { title: 'Thao tác', width: 100, align: 'right', render: (_, row) => <AcademicLink to="studentEdit" id={row.id}>Chỉnh sửa</AcademicLink> },
         ]} />
     </section>
   </div>
 }
 
-export function Students({ route, data, save, query }) {
+export function Students({ route, data, save, query, dto, reload }) {
   const { id } = useParams()
   if (route === 'studentNew') return <StudentForm data={data} save={save} />
   if (route === 'studentEdit' || route === 'studentDetail') {
     const student = find(data.students, id)
     if (!student) return <NoResults>Không tìm thấy hồ sơ học sinh</NoResults>
     return route === 'studentEdit' ? <StudentForm student={student} data={data} save={save} /> :
-      <StudentRecord student={student} data={data} query={query} />
+      <StudentRecord student={student} data={data} save={save} query={query} dto={dto} reload={reload} />
   }
   return <StudentRegister data={data} query={query} />
 }

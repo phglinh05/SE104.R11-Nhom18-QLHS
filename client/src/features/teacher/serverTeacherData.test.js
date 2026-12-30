@@ -57,3 +57,12 @@ test('điểm tối đa hai chữ số thập phân; TB học kỳ đúng bằng
     marks: Object.fromEntries(pairs.map((pair, i) => ['H/M' + i + '/1', pair])) }, 'H', '1')
   assert.deepEqual(result, { average: 7.9, pass: true })
 })
+
+test('học kỳ đã chốt: vẫn xem được bảng điểm theo điểm đạt lúc chốt nhưng không sửa', () => {
+  const closed = { ...dto, terms: [{ ...dto.terms[0], closed: true, policy: { subjectPass: '4.00', semesterPass: '4.50' } }] }
+  const data = toTeacherData(closed, '1')
+  assert.deepEqual(data.regulations, { subjectPass: 4, semesterPass: 4.5 })
+  const scope = teacherScope(data, data.accounts[0].profileId, '1')
+  assert.ok(scope.slots.length > 0)
+  assert.ok(scope.slots.every(row => !row.writable))
+})
