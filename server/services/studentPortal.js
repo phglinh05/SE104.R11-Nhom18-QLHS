@@ -1,6 +1,7 @@
 import { fail, id, required } from './foundation.js'
 import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
 import { pickTerm, pickYear } from './adminDirectory.js'
+import { judgeStudents } from './schoolYear.js'
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 
 // Các màn của học sinh (chỉ đọc). Học sinh chỉ xem được dữ liệu của mình, admin xem được tất cả.
@@ -56,14 +57,16 @@ function progressOf(results) {
 }
 
 // Không chọn kỳ thì lấy kỳ đang diễn ra của năm học gần nhất mà học sinh có xếp lớp.
-async function defaultTerm(db, terms, day) {
-  if (!terms.length) return null
+// `current` là lần xếp lớp của đúng kỳ đang diễn ra, dùng cho "Lớp hiện tại" dù đang xem kỳ hay năm khác.
+async function currentTerms(db, terms, day) {
+  if (!terms.length) return { shown: null, current: null }
   // Đã xếp lớp trước cho năm học mới thì vẫn xem năm đang học cho tới khi năm mới bắt đầu.
   const directory = adminDirectoryRepository(db)
   const year = pickYear((await directory.years()).filter(item => terms.some(row => row.yearId === item.MaNamHoc)), day)
   const mine = terms.filter(row => row.yearId === year?.MaNamHoc)
   const current = year && pickTerm(await directory.terms(year.MaNamHoc), day)
-  return (mine.find(row => row.termId === current?.MaHocKy) ?? mine[0] ?? terms[0]).termId
+  const enrolled = mine.find(row => row.termId === current?.MaHocKy) ?? null
+  return { shown: (enrolled ?? mine[0] ?? terms[0]).termId, current: enrolled }
 }
 
 export function studentPortalServices(run, clock = today) {
@@ -98,10 +101,17 @@ export function studentPortalServices(run, clock = today) {
           account: { username: account.TenDangNhap, email: account.Email },
           terms,
         }
-        const chosen = termId === null ? await defaultTerm(context.db, terms, clock()) : id(termId, 'term')
-        if (chosen === null) return { ...base, termId: null, class: null, results: null, progress: null, termProgress: [] }
+        const { shown, current } = await currentTerms(context.db, terms, clock())
+        base.currentClass = current && { id: current.classId, name: current.className,
+          level: (await academic.findClass(current.classId))?.TenKhoi ?? null,
+          homeroom: (await admin.classHomeroom(current.classId))?.HoTen ?? null }
+        const chosen = termId === null ? shown : id(termId, 'term')
+        if (chosen === null) return { ...base, termId: null, class: null, results: null, progress: null, termProgress: [], yearResult: null }
 
         const results = await resultsFor(context, student.MaHocSinh, chosen)
+        // Kết quả cả năm của năm học đang xem, cùng cách xét với màn Xét lên lớp của Admin
+        const verdict = (await judgeStudents(context, results.term.yearStart + 1, [student.MaHocSinh])).get(student.MaHocSinh)
+        const yearResult = verdict?.startYear === results.term.yearStart ? { outcome: verdict.outcome, nextLevel: verdict.nextLevel } : null
         const enrollment = terms.find(row => row.termId === chosen) ?? null
         let group = null
         if (enrollment) {
@@ -121,7 +131,7 @@ export function studentPortalServices(run, clock = today) {
           const view = row.termId === chosen ? results : await resultsFor(context, student.MaHocSinh, row.termId)
           termProgress.push({ termId: row.termId, number: row.number, ...progressOf(view) })
         }
-        return { ...base, termId: chosen, class: group, results, progress: progressOf(results), termProgress }
+        return { ...base, termId: chosen, class: group, results, progress: progressOf(results), termProgress, yearResult }
       })
     },
   }

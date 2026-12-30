@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { toStudentView } from './serverStudentData.js'
+import { chooseTerm, toStudentView } from './serverStudentData.js'
 
 const dto = {
   student: { id: 7, name: 'Nguyễn Gia An', gender: 'Nữ', birth: '2011-03-12', address: 'TP. Hồ Chí Minh', email: 'hs7@example.test' },
@@ -33,9 +33,10 @@ test('dữ liệu máy chủ đổi sang đúng dạng màn Học sinh', () => {
   assert.equal(view.results[2].shortScore, null)
   assert.deepEqual(view.counts, { pass: 1, fail: 1, missing: 1 })
   assert.deepEqual(view.teaching, [{ id: 'MH001', subject: 'Toán', teacher: 'Trần Hồng Hà' }])
-  assert.deepEqual(view.termProgress, [{ term: '1', total: 3, entered: true, complete: 2 },
-    { term: '2', total: 3, entered: false, complete: 0 }])
+  assert.deepEqual(view.termProgress, [{ term: '1', placed: true, total: 3, entered: true, complete: 2 },
+    { term: '2', placed: true, total: 3, entered: false, complete: 0 }])
   assert.deepEqual(view.semester, { average: null, pass: false })
+  assert.deepEqual([view.year, view.years], [2026, [2026]])
 })
 
 test('học sinh chưa xếp lớp, chưa có điểm', () => {
@@ -44,4 +45,21 @@ test('học sinh chưa xếp lớp, chưa có điểm', () => {
   assert.deepEqual(view.results, [])
   assert.deepEqual(view.counts, { pass: 0, fail: 0, missing: 0 })
   assert.equal(view.termProgress[0].total, 0)
+})
+
+test('chọn năm học và học kỳ để xem', () => {
+  const terms = [{ termId: 21, number: 1, yearStart: 2027 }, ...dto.terms]
+  const now = { terms, termId: 21 }
+  assert.deepEqual(chooseTerm(now, null, null), { year: 2027, termId: 21, placed: true })
+  assert.deepEqual(chooseTerm(now, '1', 2026), { year: 2026, termId: 11, placed: true })
+  assert.deepEqual(chooseTerm(now, null, 2026), { year: 2026, termId: 12, placed: true })
+  assert.deepEqual(chooseTerm(now, '2', 2027), { year: 2027, termId: 21, placed: false })
+  assert.deepEqual(chooseTerm(now, '1', 1999), { year: 2027, termId: 21, placed: true })
+  assert.deepEqual(chooseTerm({ terms: [], termId: null }, '2', null), { year: undefined, termId: null, placed: false })
+})
+
+test('lớp hiện tại không đổi theo học kỳ đang xem', () => {
+  const view = toStudentView({ ...dto, class: null, results: null, currentClass: { id: 5, name: '10A1', level: '10', homeroom: null } }, '2')
+  assert.equal(view.group, null)
+  assert.equal(view.current.name, '10A1')
 })
