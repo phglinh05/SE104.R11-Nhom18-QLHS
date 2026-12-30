@@ -36,6 +36,9 @@ function studentClass(dto, student) {
   return classId == null ? '' : feId('class', classId)
 }
 
+const termClasses = (dto, student) => Object.fromEntries(Object.entries(student.enrollments ?? {})
+  .map(([termId, classId]) => [termNumber(dto, Number(termId)), feId('class', classId)]))
+
 export function toAcademicData(dto) {
   const classOf = id => feId('class', id)
   const marks = {}
@@ -55,9 +58,11 @@ export function toAcademicData(dto) {
     classes: dto.classes.map(row => ({ id: classOf(row.id), name: row.name, level: row.level,
       homeroom: feId('teacher', row.homeroomTeacherId), active: row.active })),
     students: dto.students.map(row => ({ id: feId('student', row.id), name: row.name, gender: row.gender, birth: row.birth,
-      address: row.address, email: row.email, classId: studentClass(dto, row) })),
+      address: row.address, email: row.email, classId: studentClass(dto, row),
+      termClasses: termClasses(dto, row), previous: row.previous ?? null })),
     teachers: dto.teachers.map(row => ({ id: feId('teacher', row.id), name: row.name, email: row.email, active: row.active })),
-    subjects: dto.subjects.map(row => ({ id: feId('subject', row.id), name: row.name, active: row.active })),
+    subjects: dto.subjects.map(row => ({ id: feId('subject', row.id), name: row.name, active: row.active,
+      countedTerms: row.offeredTerms?.map(termId => termNumber(dto, termId)) })),
     marks,
     assignments,
     accounts: dto.accounts.map(row => ({ id: feId('account', row.id), username: row.username, role: row.role,
@@ -142,7 +147,11 @@ export async function pushChanges(before, after, dto) {
       await http.patch('/students/' + server.id, { ...profile, version: server.version })
     }
     if ((previous?.classId ?? '') !== (student.classId ?? '')) {
-      if (previous?.classId) throw new Error('Chưa hỗ trợ chuyển lớp cho học sinh đã xếp lớp.')
+      if (previous?.classId) {
+        await http.post('/students/' + serverIdOf('student', student.id, dto.students, created) + '/transfer', {
+          classId: serverIdOf('class', student.classId, dto.classes, created) })
+        continue
+      }
       const list = roster.get(student.classId) ?? []
       list.push(serverIdOf('student', student.id, dto.students, created))
       roster.set(student.classId, list)
@@ -164,6 +173,7 @@ export async function pushChanges(before, after, dto) {
   for (const slot of slots) {
     if ((before.assignments[slot] ?? '') === (after.assignments[slot] ?? '')) continue
     const [classId, subjectId, term] = slot.split('/')
+    if (!known(after.classes, classId) || !known(after.subjects, subjectId)) continue
     await http.put('/classes/' + serverIdOf('class', classId, dto.classes, created) + '/teaching-assignment', {
       termId: termIdOf(dto, term), subjectId: serverIdOf('subject', subjectId, dto.subjects, created),
       teacherId: after.assignments[slot] ? serverIdOf('teacher', after.assignments[slot], dto.teachers, created) : null })
@@ -218,12 +228,19 @@ export async function pushChanges(before, after, dto) {
     if (known(before.reports, report.id)) continue
     const { data } = await http.post('/reports', { type: report.type, termId: termIdOf(dto, report.term),
       subjectId: report.type === 'subject' ? serverIdOf('subject', report.subjectId, dto.subjects, created) : undefined,
-      key: report.id.replace(/[^A-Za-z0-9_-]/gu, '').slice(0, 64) || 'report' })
+      level: report.level || undefined, key: report.id.replace(/[^A-Za-z0-9_-]/gu, '').slice(0, 64) || 'report' })
     remember(report.type + 'Report', report.id, data.id, created)
+  }
+
+  for (const [kind, path] of [['class', 'classes'], ['subject', 'subjects']]) {
+    for (const row of before[path].filter(item => !known(after[path], item.id))) {
+      const server = dto[path].find(item => feId(kind, item.id) === row.id)
+      await http.delete('/' + path + '/' + server.id, { params: { version: server.version } })
+    }
   }
 }
 
-export async function fetchSnapshot() {
-  const { data } = await http.get('/admin/snapshot')
+export async function fetchSnapshot(yearId) {
+  const { data } = await http.get('/admin/snapshot', { params: yearId ? { yearId } : {} })
   return data
 }

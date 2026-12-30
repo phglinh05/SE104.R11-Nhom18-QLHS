@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SelectField, SemesterOptions, SearchField } from './academicUi.jsx'
-import { boardStatus, checkGradeDraft, displayScore, find, gradeLevels, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
+import { boardStatus, checkGradeDraft, classIn, displayScore, find, gradeLevels, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
@@ -121,7 +121,7 @@ function GradeEditor({ data, save, query }) {
         {!entering && <SelectField label="Trạng thái" value={status} onChange={event => setStatus(event.target.value)}><option value="">Tất cả</option><option value="incomplete">Chưa đủ điểm</option></SelectField>}
       </AcademicToolbar>
       {!entering && <Alert type="info" title="Môn đã ngừng áp dụng. Chỉ xem điểm lịch sử." />}
-      <GradeGrid key={[classId, subjectId, term].join('/')} data={data} save={save} rows={data.students.filter(row => row.classId === classId)}
+      <GradeGrid key={[classId, subjectId, term].join('/')} data={data} save={save} rows={data.students.filter(row => classIn(row, term) === classId)}
         classId={classId} subjectId={subjectId} term={term} status={status} editing={entering && subject?.active}
         draft={draft} setDraft={setDraft} />
     </section>
@@ -139,7 +139,7 @@ function GradeRegister({ data, query }) {
   const groups = data.classes.filter(group => (!level || group.level === level) && (!classId || group.id === classId))
   const subjects = data.subjects.filter(subject => !subjectId || subject.id === subjectId)
   const rows = groups.flatMap(group => {
-    const roster = data.students.filter(student => student.classId === group.id)
+    const roster = data.students.filter(student => classIn(student, term) === group.id)
     return subjects.flatMap(subject => {
       const key = slotKey(group.id, subject.id, term)
       const marks = roster.map(student => data.marks[markKey(student.id, subject.id, term)])

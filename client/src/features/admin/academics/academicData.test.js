@@ -2,14 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { assignRoster, assignTeacher, boardStatus, markKey, reportDraft, rules, saveGradeboard, saveSubject, seed, semesterResult, slotKey, studentIssue, subjectAverage } from './academicData.js'
 import { dashboardData } from '../dashboard/adminDashboardData.js'
-import { currentRules, saveClassDefinition, saveRegulations, validateStudent } from './academicData.js'
+import { classIn, currentRules, removeClass, removeSubject, saveClassDefinition, transferStudent, saveRegulations, validateStudent } from './academicData.js'
 import { accountIdentity, accountsOf, canManageSystem, saveAccount, setAccountLocked } from './accountData.js'
 
 test('saved regulations drive admissions and capacity without removing students', () => {
   assert.deepEqual(currentRules(seed), rules)
   assert.throws(() => saveRegulations(seed, { ...rules, minAge: 21 }))
   assert.throws(() => saveRegulations(seed, { ...rules, capacity: 1.5 }))
-  const data = saveRegulations(seed, { ...rules, minAge: 16, capacity: 1 })
+  const data = saveRegulations(seed, { ...rules, minAge: 16, capacity: 2 })
+  assert.throws(() => saveRegulations(seed, { ...rules, capacity: 1 }), /10A1/)
   const student = { ...seed.students[0], birth: '2011-12-31' }
   assert.equal(validateStudent(student, [], undefined, 2026, currentRules(data)).field, 'birth')
   assert.equal(validateStudent(student, [student], student.id, 2026, currentRules(data)), null)
@@ -167,4 +168,28 @@ test('BM5.2 requires every applicable subject to pass and BM5 uses class size', 
   assert.equal(semesterResult(data, first.id, '1').pass, false)
   assert.equal(semesterResult(data, second.id, '1').average, null)
   assert.equal(draft.rows[0].rate, 50)
+})
+
+test('tên lớp theo khối, xóa lớp/môn chưa dùng và chuyển lớp', () => {
+  assert.throws(() => saveClassDefinition(seed, { id: 'x', name: '11A5', level: '10' }), /bắt đầu bằng 10/)
+  assert.throws(() => saveClassDefinition(seed, { ...seed.classes[0], name: '11A9', level: '11' }), /không đổi khối/)
+  assert.throws(() => removeClass(seed, '10A1'), /còn học sinh/)
+  assert.throws(() => removeSubject(seed, 'MH01'), /đã có điểm/)
+  const empty = seed.classes.find(group => !seed.students.some(row => row.classId === group.id))
+  const assigned = assignTeacher(seed, { classId: empty.id, subjectId: 'MH01', term: '1', teacherId: 'GV01' })
+  assert.deepEqual(removeClass(assigned, empty.id).assignments, {})
+  assert.throws(() => transferStudent(seed, 'HS001', '11A1'), /cùng khối/)
+  assert.throws(() => transferStudent({ ...seed, regulations: { capacity: 2 } }, 'HS001', '10A2'), /đủ sĩ số/)
+  const moved = transferStudent(seed, 'HS001', '10A2')
+  assert.equal(moved.students[0].classId, '10A2')
+  assert.equal(moved.marks, seed.marks)
+  assert.equal(classIn({ classId: 'B', termClasses: { 1: 'A', 2: 'B' } }, '1'), 'A')
+})
+
+test('học sinh có kết quả năm trước chỉ xếp được vào khối đã xét', () => {
+  const row = { ...seed.students.find(item => !item.classId), previous: { outcome: 'promoted', nextLevel: '11' } }
+  const data = { ...seed, students: [row] }
+  assert.throws(() => assignRoster(data, '10A1', [row.id]), /kết quả xét lên lớp/)
+  assert.equal(assignRoster(data, '11A1', [row.id]).students[0].classId, '11A1')
+  assert.equal(dashboardData({ ...data, students: [{ ...row, previous: { outcome: 'completed', nextLevel: null } }] }, 1).unassigned, 0)
 })

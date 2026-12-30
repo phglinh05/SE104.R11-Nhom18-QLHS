@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Button, Input } from 'antd'
 import { AcademicLink, Heading, SelectField } from './academicUi.jsx'
-import { currentRules, find, gradeLevels, newId, regulationErrors, saveClassDefinition, saveRegulations, semesters } from './academicData.js'
+import { classesOver, currentRules, find, gradeLevels, newId, regulationErrors, saveClassDefinition, saveRegulations, semesters } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './SystemAdministration.module.css'
 import shared from './Academics.module.css'
@@ -24,7 +24,8 @@ export function Regulations({ data, save }) {
   const classOriginal = find(data.classes, classDraft?.id)
   const classDirty = classDraft && (classDraft.name !== (classOriginal?.name ?? '') || classDraft.level !== (classOriginal?.level ?? gradeLevels[0]))
   const { confirmLeave } = useUnsavedChanges(Boolean(changed.length || classDirty), 'Có thay đổi chưa lưu. Rời trang?')
-  const exceeding = data.classes.filter(group => data.students.filter(row => row.classId === group.id).length > (values.capacity || policy.capacity))
+  const exceeding = classesOver(data, values.capacity || policy.capacity)
+  const blocked = exceeding.length > 0 && values.capacity < policy.capacity
 
   function field(key) {
     const isScore = key.endsWith('Pass')
@@ -53,8 +54,8 @@ export function Regulations({ data, save }) {
       </Section>
       <Section title="Tổ chức lớp học">
         <div className={styles.fields}>{field('capacity')}</div>
-        {exceeding.length > 0 && <Alert type="warning" title={'Vượt giới hạn: ' + exceeding.map(group => group.name).join(', ')}
-          description="Danh sách học sinh hiện có được giữ lại." />}
+        {exceeding.length > 0 && <Alert type={blocked ? 'error' : 'warning'} title={'Vượt giới hạn: ' + exceeding.map(group => group.name).join(', ')}
+          description={blocked ? 'Không lưu được. Chuyển bớt học sinh sang lớp khác hoặc nhập sĩ số lớn hơn.' : 'Danh sách học sinh hiện có được giữ lại.'} />}
         <div className={shared.actions}>
           <AcademicLink to="classes">Xem danh sách lớp</AcademicLink>
           <Button onClick={() => beginClass('')}>Thêm lớp</Button>
@@ -97,7 +98,7 @@ export function Regulations({ data, save }) {
         }}>Xác nhận lưu</Button>
       </Section>}
       <div className={styles.footer}>
-        <Button type="primary" disabled={!changed.length || Object.keys(errors).length > 0 || review}
+        <Button type="primary" disabled={!changed.length || Object.keys(errors).length > 0 || blocked || review}
           onClick={() => setReview(true)}>Xem thay đổi</Button>
         <Button disabled={!changed.length} onClick={() => { setDraft({}); setReview(false) }}>Hủy thay đổi</Button>
         {feedback && <span role="status">{feedback}</span>}

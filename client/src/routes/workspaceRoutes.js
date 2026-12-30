@@ -8,6 +8,7 @@ const admin = [
   ['studentEdit', 'students/:id/edit', 'Chỉnh sửa học sinh', 'students', 'studentDetail'],
   ['classes', 'classes', 'Lớp học', 'classes'],
   ['classAssign', 'classes/assign', 'Xếp lớp học sinh', 'classes', 'classes'],
+  ['classPromotion', 'classes/promotion', 'Xét lên lớp', 'classes', 'classes'],
   ['classDetail', 'classes/:id', 'Chi tiết lớp', 'classes', 'classes'],
   ['teachers', 'teachers', 'Giáo viên', 'teachers'],
   ['teacherAssignments', 'teachers/assignments', 'Phân công giáo viên', 'teachers', 'teachers'],
@@ -111,7 +112,7 @@ const adminNavigation = {
     ['Quản lý hồ sơ', [['students', 'Hồ sơ học sinh'], ['studentNew', 'Tiếp nhận học sinh']]],
   ],
   classes: [
-    ['Quản lý lớp học', [['classes', 'Danh sách lớp'], ['classAssign', 'Xếp lớp học sinh']]],
+    ['Quản lý lớp học', [['classes', 'Danh sách lớp'], ['classAssign', 'Xếp lớp học sinh'], ['classPromotion', 'Xét lên lớp']]],
   ],
   teachers: [
     ['Quản lý nhân sự', [['teachers', 'Hồ sơ giáo viên']]],

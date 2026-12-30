@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Button, Input, Select, Tooltip, message } from 'antd'
+import { Button, Input, Popconfirm, Select, Tooltip, message } from 'antd'
 import { Link, useNavigate } from 'react-router-dom'
 import { OutlineIcon } from '../../../components/common/OutlineIcon.jsx'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
@@ -7,6 +7,8 @@ import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, N
 import { assignTeacher, find, newId, normalize, slotKey } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
+
+const isActive = teacher => teacher.active !== false
 
 function TeachingCell({ label, value, options, gradebookUrl, disabled, onSave }) {
   const [editing, setEditing] = useState(false)
@@ -68,7 +70,7 @@ function Assignments({ data, save, query }) {
   const [filter, setFilter] = useState(query.get('status') ?? '')
   const [changed, setChanged] = useState(null)
   const [toast, toastContext] = message.useMessage()
-  const options = [{ value: '', label: 'Chưa phân công' }, ...data.teachers.map(row => ({ value: row.id, label: row.name }))]
+  const options = [{ value: '', label: 'Chưa phân công' }, ...data.teachers.filter(isActive).map(row => ({ value: row.id, label: row.name }))]
   const groups = data.classes.filter(row => (!level || row.level === level) && (!classId || row.id === classId))
   const subjects = data.subjects.filter(row => (!subjectId || row.id === subjectId) && (row.active ||
     groups.some(group => data.assignments[slotKey(group.id, row.id, term)])))
@@ -80,7 +82,8 @@ function Assignments({ data, save, query }) {
     if (subject) {
       return <TeachingCell key={slotKey(group.id, subject.id, term)}
         label={group.name + ' · ' + subject.name}
-        value={value} options={options} disabled={!subject.active}
+        value={value} options={!value || options.some(option => option.value === value) ? options
+          : [...options, { value, label: find(data.teachers, value)?.name + ' (đã ngừng)' }]} disabled={!subject.active}
         gradebookUrl={value ? devWorkspacePath('ADMIN', 'gradeEntry', {
           query: { classId: group.id, subjectId: subject.id, semester: term },
         }) : undefined}
@@ -99,7 +102,7 @@ function Assignments({ data, save, query }) {
           setChanged({ key, ok: save(current => assignTeacher(current, { classId: group.id, term, teacherId })) })
         }}>
         <option value="">Chưa phân công</option>
-        {data.teachers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+        {data.teachers.filter(row => isActive(row) || row.id === value).map(row => <option key={row.id} value={row.id}>{row.name}{isActive(row) ? '' : ' (đã ngừng)'}</option>)}
       </select>
       {changed?.key === key && <small role="status">{changed.ok ? 'Đã lưu' : 'Chưa lưu'}</small>}
     </div>
@@ -183,8 +186,15 @@ export function Faculty({ route, data, save, query }) {
     <TeacherForm teacher={teacher} save={save} />
   </>
   if (teacher) return <>
-    <Heading record title={teacher.name} actions={<AcademicLink primary to="teachers" query={{ teacherId: id, view: 'edit' }}>Chỉnh sửa hồ sơ</AcademicLink>}>
-      <p>{teacher.id} · {teacher.email}</p>
+    <Heading record title={teacher.name} actions={<>
+      <AcademicLink primary to="teachers" query={{ teacherId: id, view: 'edit' }}>Chỉnh sửa hồ sơ</AcademicLink>
+      <Popconfirm title={isActive(teacher) ? 'Ngừng hoạt động giáo viên này?' : 'Cho giáo viên hoạt động lại?'}
+        description={isActive(teacher) ? 'Giáo viên không đăng nhập và không được phân công mới. Các lớp đang phụ trách cần phân công lại cho người khác.' : 'Giáo viên đăng nhập và được phân công trở lại.'}
+        onConfirm={() => save(current => ({ ...current,
+          teachers: current.teachers.map(row => row.id === id ? { ...row, active: !isActive(row) } : row) }))}>
+        <Button danger={isActive(teacher)}>{isActive(teacher) ? 'Ngừng hoạt động' : 'Hoạt động lại'}</Button>
+      </Popconfirm></>}>
+      <p>{teacher.id} · {teacher.email} · {isActive(teacher) ? 'Đang hoạt động' : 'Ngừng hoạt động'}</p>
     </Heading>
     <section className={styles.dataSurface}>
       <AcademicToolbar actions={<AcademicLink to="teacherAssignments" query={{ view: 'homeroom' }}>Phân công chủ nhiệm</AcademicLink>}><h2>Lớp chủ nhiệm</h2></AcademicToolbar>
@@ -221,6 +231,7 @@ export function Faculty({ route, data, save, query }) {
         { title: 'Mã giáo viên', dataIndex: 'id', width: 100, className: styles.identifier },
         { title: 'Họ và tên', className: styles.recordName, sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, row) => <AcademicLink to="teachers" query={{ teacherId: row.id, semester: term }}>{row.name}</AcademicLink> },
         { title: 'Email', dataIndex: 'email' },
+        { title: 'Trạng thái', render: (_, row) => isActive(row) ? 'Đang hoạt động' : 'Ngừng hoạt động' },
         { title: 'Lớp chủ nhiệm', render: (_, row) => data.classes.find(group => group.homeroom === row.id)?.name ?? '—' },
         { title: 'Phân công giảng dạy', align: 'right', render: (_, row) => teaching.filter(([, value]) => value === row.id).length },
       ]} />

@@ -16,6 +16,7 @@ import { Reports } from './Reports.jsx'
 import { Regulations } from './Regulations.jsx'
 import { Accounts } from './Accounts.jsx'
 import { canManageSystem } from './accountData.js'
+import { YearField } from './YearField.jsx'
 import { Heading } from './academicUi.jsx'
 import styles from './Academics.module.css'
 
@@ -23,11 +24,12 @@ const modules = { students: Students, classes: Classes, teachers: Faculty, subje
 
 // Khi đã đăng nhập máy chủ (có token), các màn Admin đọc/ghi MySQL qua API.
 // Chưa đăng nhập thì giữ chế độ demo lưu trong trình duyệt như trước.
-function ServerConnection({ connected }) {
+function ServerConnection({ connected, remote }) {
   const [open, setOpen] = useState(false)
   if (connected) {
     return <Alert type="success" showIcon title="Đang dùng dữ liệu từ máy chủ (MySQL)."
-      action={<Button size="small" onClick={() => void logout()}>Ngắt kết nối</Button>} />
+      action={<div className={styles.actions}><YearField remote={remote} />
+        <Button size="small" onClick={() => void logout()}>Ngắt kết nối</Button></div>} />
   }
   return <>
     <Alert type="info" showIcon title="Đang dùng dữ liệu demo lưu trong trình duyệt."
@@ -73,7 +75,8 @@ export default function AcademicWorkspace({ route, role }) {
     return remote.save(update, onError, setError)
   }
 
-  const workspace = (data, save) => <Workspace key={location.pathname + location.search} route={route.key} role={role}
+  const workspace = (data, save) => <Workspace key={location.pathname + location.search + (token ? '#' + remote.dto?.year.id : '')} route={route.key} role={role}
+    year={token ? remote.dto?.year : undefined} reload={remote.reload}
     data={data} save={save} query={new URLSearchParams(location.search)} />
 
   function content() {
@@ -93,7 +96,7 @@ export default function AcademicWorkspace({ route, role }) {
   }
 
   return <div className={styles.workspace}>
-    <ServerConnection connected={Boolean(token)} />
+    <ServerConnection connected={Boolean(token)} remote={remote} />
     {error && <Alert type="error" showIcon closable title={error} onClose={() => setError('')} />}
     {content()}
   </div>

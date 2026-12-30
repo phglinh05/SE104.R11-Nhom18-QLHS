@@ -1,4 +1,4 @@
-import { boardStatus, currentRules, gradeLevels, markKey, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
+import { boardStatus, classIn, countedIn, currentRules, gradeLevels, markKey, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
 
 export const semesters = [1, 2]
 export const grades = gradeLevels.map(Number)
@@ -8,15 +8,17 @@ export function dashboardData(data, semester, grade = 'all') {
   const term = String(semester)
   const groups = data.classes.filter(group => grade === 'all' || group.level === String(grade))
   const groupIds = new Set(groups.map(group => group.id))
-  const students = grade === 'all' ? data.students : data.students.filter(row => groupIds.has(row.classId))
-  const subjects = data.subjects.filter(subject => subject.active)
+  // Học sinh đã hoàn thành lớp 12 ở năm trước không còn thuộc năm học đang xem.
+  const everyone = data.students.filter(row => row.classId || row.previous?.outcome !== 'completed')
+  const students = grade === 'all' ? everyone : everyone.filter(row => groupIds.has(classIn(row, term)))
+  const subjects = data.subjects.filter(subject => countedIn(subject, term))
   const unassigned = students.filter(row => !row.classId).length
   let teaching = 0
   const subjectResults = subjects.map(subject => {
     const stats = { complete: 0, partial: 0, empty: 0, pass: 0, fail: 0, missing: 0 }
     for (const group of groups) {
       if (!data.assignments[slotKey(group.id, subject.id, term)]) teaching++
-      const marks = students.filter(row => row.classId === group.id)
+      const marks = students.filter(row => classIn(row, term) === group.id)
         .map(row => data.marks[markKey(row.id, subject.id, term)])
       if (!marks.length) continue
       const averages = marks.map(subjectAverage)
@@ -27,7 +29,7 @@ export function dashboardData(data, semester, grade = 'all') {
     return { ...subject, ...stats }
   })
   const termResults = { pass: 0, fail: 0, missing: 0 }
-  for (const student of students) {
+  for (const student of students.filter(row => classIn(row, term))) {
     const result = semesterResult(data, student.id, term)
     termResults[result.average === null ? 'missing' : result.pass ? 'pass' : 'fail']++
   }
