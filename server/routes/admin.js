@@ -34,6 +34,11 @@ export function adminRoutes({ bus, requireSession }) {
     res.json(await bus.administration.saveSubject(req.actor, { id: parseId(req.params.id, 'id'), name, active, version }))
   })
 
+  router.delete('/subjects/:id', async (req, res) => {
+    await bus.administration.removeSubject(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version'))
+    res.status(204).end()
+  })
+
   // W09 — Giáo viên
   router.get('/teachers/:id', async (req, res) => {
     res.json(await bus.administration.teacher(req.actor, parseId(req.params.id, 'id')))
@@ -56,11 +61,30 @@ export function adminRoutes({ bus, requireSession }) {
     const { name, levelId, active, version } = body(req)
     res.json(await bus.directory.saveClass(req.actor, { id: parseId(req.params.id, 'id'), name, levelId, active, version }))
   })
+  router.delete('/classes/:id', async (req, res) => {
+    await bus.directory.removeClass(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version'))
+    res.status(204).end()
+  })
   router.get('/classes/:id', async (req, res) => {
     res.json(await bus.students.classView(req.actor, parseId(req.params.id, 'id'), parseId(req.query.termId, 'termId')))
   })
   router.post('/classes/:id/roster', async (req, res) => {
     res.json(await bus.directory.enrollYear(req.actor, parseId(req.params.id, 'id'), body(req).studentIds))
+  })
+
+  // Năm học, xét lên lớp và chuyển lớp
+  router.post('/school-years', async (req, res) => {
+    const { start, firstEnd, secondStart, end, copyClasses } = body(req)
+    res.status(201).json(await bus.schoolYear.createYear(req.actor, { start, firstEnd, secondStart, end, copyClasses }))
+  })
+  router.get('/promotion', async (req, res) => {
+    res.json(await bus.schoolYear.promotion(req.actor, parseId(req.query.yearId, 'yearId')))
+  })
+  router.post('/promotion', async (req, res) => {
+    res.json(await bus.schoolYear.placeAll(req.actor, body(req).placements))
+  })
+  router.post('/students/:id/transfer', async (req, res) => {
+    res.json(await bus.schoolYear.transfer(req.actor, parseId(req.params.id, 'id'), body(req).classId))
   })
 
   // W09, W11 — Phân công chủ nhiệm và giảng dạy
@@ -112,12 +136,12 @@ export function adminRoutes({ bus, requireSession }) {
 
   // W13 — Báo cáo tổng kết
   router.post('/reports/preview', async (req, res) => {
-    const { type, termId, subjectId, classId } = body(req)
-    res.json(await bus.reports.preview(req.actor, { type, termId, subjectId, classId }))
+    const { type, termId, subjectId, classId, level } = body(req)
+    res.json(await bus.reports.preview(req.actor, { type, termId, subjectId, classId, level }))
   })
   router.post('/reports', async (req, res) => {
-    const { type, termId, subjectId, classId, key } = body(req)
-    res.status(201).json(await bus.reports.createSnapshot(req.actor, { type, termId, subjectId, classId, key }))
+    const { type, termId, subjectId, classId, level, key } = body(req)
+    res.status(201).json(await bus.reports.createSnapshot(req.actor, { type, termId, subjectId, classId, level, key }))
   })
   router.get('/reports', async (req, res) => {
     res.json(await bus.reports.listSnapshots(req.actor, { type: req.query.type, termId: parseId(req.query.termId, 'termId'),

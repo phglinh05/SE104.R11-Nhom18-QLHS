@@ -15,7 +15,15 @@ esac
   for table in BAOCAOTKMON BAOCAOTKHOCKY CTBAOCAOTKMON CTBAOCAOTKHOCKY NHATKYNGHIEPVU; do
     printf "GRANT INSERT ON %s.%s TO '%s'@'%%';\n" "$db" "$table" "$app"
   done
+  # Tạo năm học mới, bật/tắt môn theo học kỳ, chuyển lớp và xóa lớp/môn chưa dùng
+  for table in NAMHOC HOCKY MONHOCKY; do
+    printf "GRANT INSERT ON %s.%s TO '%s'@'%%';\n" "$db" "$table" "$app"
+  done
+  for table in LOP MONHOC MONHOCKY PHANCONGCHUNHIEM PHANCONGGIANGDAY BANGDIEM CTBANGDIEMMON; do
+    printf "GRANT DELETE ON %s.%s TO '%s'@'%%';\n" "$db" "$table" "$app"
+  done
   cat <<SQL
+GRANT UPDATE ON $db.MONHOCKY TO '$app'@'%';
 GRANT UPDATE ON $db.THAMSO TO '$app'@'%';
 GRANT SELECT (MaTaiKhoan, TenDangNhap, TenDangNhapChuan, Email, VaiTro, HoTenAdmin, MaHocSinh, MaGiaoVien, BiKhoa, TaoLuc, CapNhatLuc, PhienBan)
   ON $db.TAIKHOAN TO '$app'@'%';

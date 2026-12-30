@@ -1,4 +1,6 @@
+import { schoolYearRepository } from '../repositories/schoolYear.js'
 import { adminOnly, canReadClass, classTerm, decimal, email, fail, id, object, requireActiveOffering, required, teacherScope, text } from './foundation.js'
+import { today } from './schoolYear.js'
 
 function flag(value, field) {
   if (typeof value !== 'boolean') fail('INVALID_INPUT', 'Invalid ' + field)
@@ -10,7 +12,7 @@ function publicPolicy(row) {
     subjectPass: row.DiemDatMon, semesterPass: row.DiemDatHocKy, version: row.PhienBan }
 }
 
-export function administrationServices(run) {
+export function administrationServices(run, clock = today) {
   return {
     teacher(actor, teacherId) {
       return run(actor, ['ADMIN', 'TEACHER'], async ({ admin }) => {
@@ -37,8 +39,9 @@ export function administrationServices(run) {
         return saved
       }, { write: true })
     },
+    // Thêm, ngừng hoặc áp dụng lại môn thì các học kỳ chưa kết thúc đổi theo; kỳ đã qua giữ nguyên cách tính.
     saveSubject(actor, input) {
-      return run(actor, adminOnly, async ({ admin, audit }) => {
+      return run(actor, adminOnly, async ({ admin, audit, db }) => {
         object(input)
         const name = text(input.name, 80, 'subject name')
         const created = input.id === undefined
@@ -47,10 +50,28 @@ export function administrationServices(run) {
         if (!created) await admin.updateSubject({ id: subjectId, version: id(input.version, 'version'),
           name, active: input.active === undefined ? Boolean(previous.HoatDong) : flag(input.active, 'active') })
         const saved = await admin.findSubject(subjectId)
+        if (created || previous.HoatDong !== saved.HoatDong) {
+          const repo = schoolYearRepository(db)
+          for (const { MaHocKy } of await repo.unfinishedTerms(clock())) {
+            await (saved.HoatDong ? repo.countSubject(MaHocKy, subjectId) : repo.dropSubject(MaHocKy, subjectId))
+          }
+        }
         await audit({ resource: 'subject', resourceId: subjectId, action: created ? 'create' : 'update',
           before: created ? null : { version: previous.PhienBan, active: Boolean(previous.HoatDong) },
           after: { version: saved.PhienBan, active: Boolean(saved.HoatDong) } })
         return saved
+      }, { write: true })
+    },
+    // Môn đã có điểm, có báo cáo hoặc thuộc kỳ đã chốt thì không xóa, chỉ ngừng áp dụng.
+    removeSubject(actor, subjectId, version) {
+      return run(actor, adminOnly, async ({ admin, audit, db }) => {
+        const subject = required(await admin.findSubject(id(subjectId, 'subject')), 'Subject not found')
+        const repo = schoolYearRepository(db)
+        const usage = await repo.subjectUsage(subjectId)
+        if (usage.grades || usage.reports || usage.closed) fail('RULE_VIOLATION', 'Subject already has grades or reports')
+        await repo.deleteSubject(subjectId, id(version, 'version'))
+        await audit({ resource: 'subject', resourceId: subjectId, action: 'delete',
+          before: { version: subject.PhienBan, active: Boolean(subject.HoatDong) } })
       }, { write: true })
     },
     assign(actor, input) {
@@ -98,7 +119,7 @@ export function administrationServices(run) {
       return run(actor, adminOnly, async ({ admin }) => publicPolicy(required(await admin.currentPolicy(), 'Policy not found')))
     },
     updateRegulations(actor, input) {
-      return run(actor, adminOnly, async ({ admin, policy, audit }) => {
+      return run(actor, adminOnly, async ({ admin, policy, audit, db }) => {
         object(input)
         const positive = (value, field) => {
           if (!Number.isInteger(value) || value < 1 || value > 65535) fail('INVALID_INPUT', 'Invalid ' + field)
@@ -107,6 +128,9 @@ export function administrationServices(run) {
         const next = { minAge: positive(input.minAge, 'minAge'), maxAge: positive(input.maxAge, 'maxAge'),
           capacity: positive(input.capacity, 'capacity'), subjectPass: decimal(input.subjectPass), semesterPass: decimal(input.semesterPass) }
         if (next.minAge > next.maxAge) fail('RULE_VIOLATION', 'Minimum age exceeds maximum age')
+        if (next.capacity < policy.SiSoToiDa && await schoolYearRepository(db).hasClassLargerThan(next.capacity, clock())) {
+          fail('RULE_VIOLATION', 'A class is larger than the new capacity')
+        }
         await admin.updatePolicy(id(input.version, 'version'), next)
         const { version: _old, ...before } = publicPolicy(policy)
         await audit({ resource: 'policy', resourceId: 1, action: 'update', before, after: next })

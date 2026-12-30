@@ -1,6 +1,6 @@
 import { fail, id, required } from './foundation.js'
 import { provisionalStatus, semesterAverage, subjectAverage, termPolicy } from './results.js'
-import { pickTerm } from './adminDirectory.js'
+import { pickTerm, pickYear } from './adminDirectory.js'
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 
 // Các màn của học sinh (chỉ đọc). Học sinh chỉ xem được dữ liệu của mình, admin xem được tất cả.
@@ -59,8 +59,12 @@ function progressOf(results) {
 // Không chọn kỳ thì lấy kỳ đang diễn ra của năm học gần nhất mà học sinh có xếp lớp.
 async function defaultTerm(db, terms, day) {
   if (!terms.length) return null
-  const current = pickTerm(await adminDirectoryRepository(db).terms(terms[0].yearId), day)
-  return terms.some(row => row.termId === current?.MaHocKy) ? current.MaHocKy : terms[0].termId
+  // Đã xếp lớp trước cho năm học mới thì vẫn xem năm đang học cho tới khi năm mới bắt đầu.
+  const directory = adminDirectoryRepository(db)
+  const year = pickYear((await directory.years()).filter(item => terms.some(row => row.yearId === item.MaNamHoc)), day)
+  const mine = terms.filter(row => row.yearId === year?.MaNamHoc)
+  const current = year && pickTerm(await directory.terms(year.MaNamHoc), day)
+  return (mine.find(row => row.termId === current?.MaHocKy) ?? mine[0] ?? terms[0]).termId
 }
 
 export function studentPortalServices(run, clock = today) {

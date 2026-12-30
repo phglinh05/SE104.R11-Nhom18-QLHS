@@ -9,8 +9,10 @@ SET @hk2 = LAST_INSERT_ID();
 INSERT INTO MONHOC (TenMonHoc) VALUES ('Toán'), ('Vật lí'), ('Hóa học'), ('Sinh học'), ('Lịch sử'), ('Địa lí'), ('Ngữ văn'), ('Đạo đức'), ('Thể dục');
 INSERT INTO MONHOCKY (MaHocKy, MaMonHoc) SELECT @hk1, MaMonHoc FROM MONHOC;
 INSERT INTO MONHOCKY (MaHocKy, MaMonHoc) SELECT @hk2, MaMonHoc FROM MONHOC;
-INSERT INTO LOP (MaKhoi, MaNamHoc, TenLop) SELECT k.MaKhoi, @nam, CONCAT(k.TenKhoi, s.ten)
-  FROM KHOI k CROSS JOIN (SELECT 'A1' AS ten UNION ALL SELECT 'A2' UNION ALL SELECT 'A3') s;
+-- QĐ2: khối 10 có 4 lớp, khối 11 có 3 lớp, khối 12 có 2 lớp
+INSERT INTO LOP (MaKhoi, MaNamHoc, TenLop) SELECT k.MaKhoi, @nam, CONCAT(k.TenKhoi, 'A', s.so)
+  FROM KHOI k JOIN (SELECT 1 AS so UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) s
+  WHERE s.so <= CASE k.TenKhoi WHEN '10' THEN 4 WHEN '11' THEN 3 ELSE 2 END;
 INSERT INTO GIAOVIEN (HoTen, Email) VALUES ('Nguyễn Minh An', 'gv01@example.test'), ('Trần Hồng Hà', 'gv02@example.test'), ('Lê Thanh Lan', 'gv03@example.test');
 INSERT INTO HOCSINH (HoTen, GioiTinh, NgaySinh, DiaChi, Email) VALUES
   ('Nguyễn Gia An', 'Nữ', '2011-03-12', 'TP. Hồ Chí Minh', 'hs001@example.test'),
