@@ -18,7 +18,7 @@ sh server/mysql/bootstrap.sh
 node server/mysql/setup.js dev
 sh server/mysql/grant-app.sh tssis_dev
 sh server/mysql/grant-auth.sh tssis_dev
-for seed in admin-demo teacher-demo graduation-demo; do
+for seed in admin-demo teacher-demo graduation-demo promotion-demo; do
   MYSQL_PWD="$TS_MYSQL_DEV_MIGRATION_PASSWORD" mysql --default-character-set=utf8mb4 -utssis_dev_migrate tssis_dev < "server/seeds/$seed.sql"
 done
 MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqladmin -uroot shutdown

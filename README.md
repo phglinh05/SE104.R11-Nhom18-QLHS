@@ -45,7 +45,7 @@ Bản demo chạy bằng frontend. Dữ liệu học vụ mẫu và các thay đ
 `Dockerfile` đóng gói giao diện, API và MySQL 8.4 kèm dữ liệu mẫu trong một container, `render.yaml` là cấu hình cho Render gói free.
 
 1. Đăng nhập [Render](https://dashboard.render.com), chọn **New > Blueprint** rồi chọn repo và nhánh chứa `render.yaml`.
-2. Nhập `DEMO_PASSWORD` (tối thiểu 8 ký tự), đây là mật khẩu chung của các tài khoản `quantri`, `gv01`, `gv02`, `hs001`, `hs101`. Lớp 12A1 có sẵn điểm cả năm để thử chốt học kỳ và xác nhận tốt nghiệp. `JWT_SECRET` được tự sinh.
+2. Nhập `DEMO_PASSWORD` (tối thiểu 8 ký tự), đây là mật khẩu chung của các tài khoản `quantri`, `gv01`, `gv02`, `hs001`, `hs101`, `hs201`, `hs202`, `hs203`. Lớp 12A1 có sẵn điểm cả năm để thử chốt học kỳ và xác nhận tốt nghiệp. `hs201` đã qua lớp 10 và đang học 11A1, `hs202` chưa nhập đủ điểm, `hs203` ở lại lớp 10; Ngô Khánh Ngân (10A4) đủ điểm cả năm để thử xét lên lớp 11. `JWT_SECRET` được tự sinh.
 3. Chờ build xong rồi mở địa chỉ `https://<tên dịch vụ>.onrender.com`.
 
 Gói free không lưu ổ đĩa: dịch vụ ngủ sau 15 phút không có truy cập, và mỗi lần thức dậy hoặc triển khai lại thì dữ liệu về như ban đầu. Không nhập dữ liệu thật vào bản demo.

@@ -12,7 +12,7 @@ database=$!
 for _ in $(seq 120); do mysqladmin --silent ping 2>/dev/null && break; sleep 0.5; done
 
 set -a; . /data/env; set +a
-TS_NEW_PASSWORD="$DEMO_PASSWORD" node server/mysql/set-password.js dev quantri gv01 gv02 hs001 hs101 --unlock
+TS_NEW_PASSWORD="$DEMO_PASSWORD" node server/mysql/set-password.js dev quantri gv01 gv02 hs001 hs101 hs201 hs202 hs203 --unlock
 unset DEMO_PASSWORD TS_MYSQL_DEV_MIGRATION_PASSWORD
 
 node --max-old-space-size=128 server/index.js &
