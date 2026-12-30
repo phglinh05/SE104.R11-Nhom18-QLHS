@@ -79,7 +79,7 @@ export function reportServices(run, { fixtureSnapshots = false } = {}) {
         if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/u.test(key)) fail('INVALID_INPUT', 'Invalid snapshot request key')
         const repo = reportRepository(context.db)
         // Nhóm đã duyệt lưu báo cáo chính thức theo công thức hiện hành (19/12/2026).
-        const formulaVersion = fixtureSnapshots && await repo.databaseName() === 'tssis_test' ? 'fixture-exact-v1' : 'exact-v1'
+        const formulaVersion = fixtureSnapshots && await repo.databaseName() === 'tssis_test' ? 'fixture-round2-v1' : 'round2-v1'
         const fingerprint = createHash('sha256').update(JSON.stringify([filter, formulaVersion])).digest()
         const existing = await repo.request(filter.type, actor.accountId, key)
         if (existing) {

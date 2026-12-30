@@ -13,6 +13,10 @@ test('quy tắc xét lên lớp', () => {
   assert.equal(outcomeOf(['failed', 'missing'], true, false), 'pending')
   assert.equal(outcomeOf(['passed'], false, false), 'pending')
   assert.equal(outcomeOf(['passed'], true, false), 'promoted')
+  // Cả năm đã chốt: thiếu điểm hoặc không học hết năm thì ở lại
+  assert.equal(outcomeOf(['passed', 'missing'], true, true, true), 'retained')
+  assert.equal(outcomeOf(['passed'], false, false, true), 'retained')
+  assert.equal(outcomeOf(['passed', 'passed'], true, true, true), 'completed')
 })
 
 test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, async t => {
@@ -30,6 +34,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
     const offered = async (termId, subjectId) => (await db.execute(
       'SELECT TinhVaoTongKet FROM MONHOCKY WHERE MaHocKy=? AND MaMonHoc=?', [termId, subjectId]))[0][0]?.TinhVaoTongKet
     const rule = { code: 'RULE_VIOLATION' }
+    let nextYearId
 
     await t.test('tên lớp phải đúng khối; chỉ xóa được lớp trống', async () => {
       const make = (name, level) => bus.directory.saveClass(actor, { name, levelId: levels[level], yearId: f.yearId })
@@ -105,7 +110,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       await assert.rejects(bus.directory.activateAccount(actor, account.insertId, locked.PhienBan), rule)
       await assert.rejects(bus.schoolYear.transfer(actor, student, f.classId), rule)
       const seen = (await bus.directory.snapshot(actor, { yearId: f.yearId })).students.find(row => row.id === student)
-      assert.deepEqual([seen.left, seen.enrollments], [{ ...leave, classId: f.lastClass }, {}])
+      assert.deepEqual([seen.left, seen.enrollments], [{ ...leave, note: null, classId: f.lastClass }, {}])
       // Có người khác vào chỗ trống thì không trở lại được; còn chỗ thì về lớp cũ
       await bus.schoolYear.transfer(actor, good, f.lastClass)
       await assert.rejects(bus.schoolYear.setLeave(actor, student, 2, null), rule)
@@ -114,8 +119,10 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       assert.equal(await count(f.termId), before)
       // Nghỉ trong học kỳ II thì học kỳ I vẫn tính
       const later = createBusinessServices(app, { clock: () => (f.year + 1) + '-02-01' })
-      await later.schoolYear.setLeave(actor, student, 3, { date: (f.year + 1) + '-01-20', reason: 'Chuyển trường' })
+      await later.schoolYear.setLeave(actor, student, 3, { date: (f.year + 1) + '-01-20', reason: 'Buộc thôi học', note: ' QĐ 12/2026 ' })
       assert.equal(await count(f.termId), before)
+      assert.equal((await later.directory.snapshot(actor, { yearId: f.yearId })).students.find(row => row.id === student).left.note, 'QĐ 12/2026')
+      await assert.rejects(later.schoolYear.setLeave(actor, student, 4, { ...leave, note: 'x'.repeat(201) }), { code: 'INVALID_INPUT' })
       await later.schoolYear.setLeave(actor, student, 4, null)
     })
 
@@ -136,6 +143,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       await assert.rejects(bus.schoolYear.createYear(actor, { ...dates, secondStart: dates.start }), rule)
       await assert.rejects(bus.schoolYear.createYear(actor, { ...dates, start: (f.year + 3) + '-09-05' }), rule)
       const next = await bus.schoolYear.createYear(actor, dates)
+      nextYearId = next.id
       await grade(f.otherClass, f.term2, good, '5', '5')
       await grade(f.classId, f.term2, weak, '9', '9')
       const view = await bus.schoolYear.promotion(actor, f.yearId)
@@ -175,6 +183,95 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       assert.notEqual(old.results.subjects[0].average, null)
       assert.deepEqual(old.yearResult, { outcome: 'promoted', nextLevel: '11' })
       await assert.rejects(bus.schoolYear.promotion(learner, f.yearId), { code: 'FORBIDDEN' })
+    })
+
+    await t.test('chốt học kỳ: khóa điểm, giữ điểm đạt cũ, giáo viên vẫn xem được; mở lại có điều kiện', async () => {
+      const year = f.year + 1
+      const during = createBusinessServices(app, { clock: () => (year + 1) + '-03-01' })
+      const snapshot = () => during.directory.snapshot(actor, { yearId: nextYearId })
+      const [first, second] = (await snapshot()).terms
+      const seniors = f.students.slice(6, 8)
+      const [senior, dropout] = seniors
+      const group = await bus.directory.saveClass(actor, { name: '12A1', levelId: levels['12'], yearId: nextYearId })
+      await db.execute('INSERT INTO XEPLOP (MaHocSinh,MaNamHoc,MaHocKy,MaLop) SELECT h.MaHocSinh,?,k.MaHocKy,? FROM HOCSINH h JOIN HOCKY k ON k.MaNamHoc=? WHERE h.MaHocSinh IN (?,?)',
+        [nextYearId, group.MaLop, nextYearId, senior, dropout])
+      const [[{ n: subjects }]] = await db.execute('SELECT COUNT(*) AS n FROM MONHOCKY WHERE MaHocKy=? AND TinhVaoTongKet=1', [second.id])
+      assert.ok(subjects >= 1)
+      await db.execute('UPDATE MONHOCKY SET TinhVaoTongKet=(MaMonHoc=?) WHERE MaHocKy IN (?,?)', [f.subjectId, first.id, second.id])
+      for (const term of [first, second]) await grade(group.MaLop, term.id, senior, '6', '6')
+      await bus.administration.assign(actor, { type: 'teaching', classId: group.MaLop, termId: first.id, subjectId: f.subjectId, teacherId: f.teacher })
+      const [login] = await db.execute("INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaGiaoVien) VALUES (?,?,'TEACHER',?)",
+        ['chot-gv-' + f.year, 'chot-gv-' + f.year + '@example.test', f.teacher])
+      const teacher = trustedActor({ accountId: login.insertId, role: 'TEACHER', profileId: f.teacher })
+
+      await assert.rejects(during.schoolYear.closeTerm(teacher, first.id), { code: 'FORBIDDEN' })
+      await assert.rejects(during.schoolYear.closeTerm(actor, second.id), rule)
+      await assert.rejects(during.schoolYear.reopenTerm(actor, first.id), { code: 'CONFLICT' })
+      await during.schoolYear.closeTerm(actor, first.id)
+      await assert.rejects(during.schoolYear.closeTerm(actor, first.id), { code: 'CONFLICT' })
+      await assert.rejects(grade(group.MaLop, first.id, senior, '1', '1'), { code: 'INVALID_CONTEXT' })
+
+      // Đổi điểm đạt sau khi chốt: kỳ đã chốt giữ mốc cũ, kỳ còn mở theo mốc mới
+      const policy = await during.administration.regulations(actor)
+      await during.administration.updateRegulations(actor, { ...policy, subjectPass: '7.00', semesterPass: '7.00' })
+      const statuses = async () => (await during.schoolYear.promotion(actor, nextYearId)).students.find(row => row.id === senior).terms.map(row => row.status)
+      assert.deepEqual(await statuses(), ['passed', 'failed'])
+      const view = (await during.teacherPortal.workspace(teacher)).terms.find(row => row.id === first.id)
+      assert.deepEqual([view.closed, view.policy, view.grades.length], [true, { subjectPass: '5.00', semesterPass: '5.00' }, 1])
+      assert.equal((await during.grades.gradebook(teacher, group.MaLop, first.id, f.subjectId)).rows.length, 2)
+      const changed = await during.administration.regulations(actor)
+      await during.administration.updateRegulations(actor, { ...changed, subjectPass: '5.00', semesterPass: '5.00' })
+
+      // Ngày nghỉ rơi vào kỳ đã chốt thì phải mở lại kỳ trước
+      await assert.rejects(during.schoolYear.setLeave(actor, dropout, 1, { date: year + '-12-01', reason: 'Nghỉ học' }), rule)
+      await during.schoolYear.reopenTerm(actor, first.id)
+      // Chốt sớm trước ngày kết thúc: nghỉ sau ngày chốt được ghi nhận và vẫn còn trong danh sách kỳ đã chốt
+      const early = createBusinessServices(app, { clock: () => year + '-12-20' })
+      await early.schoolYear.closeTerm(actor, first.id)
+      await assert.rejects(early.schoolYear.setLeave(actor, dropout, 1, { date: year + '-12-20', reason: 'Nghỉ học' }), rule)
+      const nextDay = createBusinessServices(app, { clock: () => year + '-12-21' })
+      await nextDay.schoolYear.setLeave(actor, dropout, 1, { date: year + '-12-21', reason: 'Chuyển trường', note: 'THPT B' })
+      const sizes = async () => Promise.all([first, second].map(async term => (await bus.grades.gradebook(actor, group.MaLop, term.id, f.subjectId)).rows.length))
+      assert.deepEqual(await sizes(), [2, 1])
+      await nextDay.schoolYear.setLeave(actor, dropout, 2, null)
+      assert.deepEqual(await sizes(), [2, 2])
+      await during.schoolYear.reopenTerm(actor, first.id)
+      await grade(group.MaLop, first.id, senior, '7', '7')
+      await during.schoolYear.closeTerm(actor, first.id)
+      await assert.rejects(during.schoolYear.graduate(actor, nextYearId, [senior]), rule) // học kỳ II chưa chốt
+      await during.schoolYear.closeTerm(actor, second.id)
+      await assert.rejects(during.schoolYear.reopenTerm(actor, first.id), rule)
+      // Năm cũ đã dùng để phân lớp thì chốt được nhưng không mở lại
+      await during.schoolYear.closeTerm(actor, f.termId)
+      await assert.rejects(during.schoolYear.reopenTerm(actor, f.termId), rule)
+    })
+
+    await t.test('tốt nghiệp: chỉ người hoàn thành lớp 12, khóa tài khoản, hủy được khi ghi nhầm', async () => {
+      const during = createBusinessServices(app, { clock: () => (f.year + 2) + '-06-10' })
+      const [senior, dropout] = f.students.slice(6, 8)
+      const [account] = await db.execute("INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaHocSinh) VALUES (?,?,'STUDENT',?)",
+        ['tot-nghiep-' + f.year, 'tot-nghiep-' + f.year + '@example.test', senior])
+      const rowOf = async studentId => (await during.schoolYear.promotion(actor, nextYearId)).students.find(row => row.id === studentId)
+      assert.deepEqual([(await rowOf(senior)).outcome, (await rowOf(dropout)).outcome], ['completed', 'retained'])
+      assert.equal((await rowOf(weak)).repeats, 1)
+      await assert.rejects(during.schoolYear.graduate(actor, nextYearId, [senior, dropout]), rule)
+      assert.equal((await rowOf(senior)).graduated, null)
+      await during.schoolYear.graduate(actor, nextYearId, [senior])
+      assert.equal((await rowOf(senior)).graduated, (f.year + 2) + '-06-10')
+      const lockOf = async () => (await db.execute('SELECT BiKhoa,PhienBan FROM TAIKHOAN WHERE MaTaiKhoan=?', [account.insertId]))[0][0]
+      assert.equal((await lockOf()).BiKhoa, 1)
+      await assert.rejects(during.schoolYear.graduate(actor, nextYearId, [senior]), rule)
+      await assert.rejects(during.schoolYear.setLeave(actor, senior, 2, { date: (f.year + 2) + '-06-01', reason: 'Nghỉ học' }), rule)
+      // Bảng điểm và sĩ số năm cuối giữ nguyên; tài khoản mở lại được để xem điểm
+      const [, second] = (await during.directory.snapshot(actor, { yearId: nextYearId })).terms
+      await assert.rejects(during.schoolYear.reopenTerm(actor, second.id), rule)
+      await during.directory.activateAccount(actor, account.insertId, (await lockOf()).PhienBan)
+      const learner = trustedActor({ accountId: account.insertId, role: 'STUDENT', profileId: senior })
+      assert.equal((await during.studentPortal.results(learner, senior, second.id)).semester.status, 'passed')
+      await assert.rejects(during.schoolYear.undoGraduation(actor, senior, 1), { code: 'CONFLICT' })
+      await during.schoolYear.undoGraduation(actor, senior, 2)
+      assert.equal((await rowOf(senior)).graduated, null)
+      await during.schoolYear.reopenTerm(actor, second.id)
     })
   } finally {
     await Promise.all([app.end(), db.end()])

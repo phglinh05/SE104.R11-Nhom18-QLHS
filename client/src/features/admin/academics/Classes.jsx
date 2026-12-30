@@ -6,6 +6,7 @@ import { AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, Sear
 import { assignRoster, currentRules, find, fitsLevel, normalize, removeClass } from './academicData.js'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import { Promotion } from './Promotion.jsx'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import shared from './Academics.module.css'
 import styles from './Classes.module.css'
@@ -20,7 +21,7 @@ function Capacity({ size, limit }) {
 
 function DeleteClass({ group, save, onDeleted, ...props }) {
   return <Popconfirm title={'Xóa lớp ' + group.name + '?'} description="Phân công giáo viên của lớp cũng bị xóa. Lớp còn học sinh hoặc đã có trong báo cáo thì không xóa được."
-    okText="Xóa" cancelText="Hủy" onConfirm={() => { if (save(current => removeClass(current, group.id))) onDeleted?.() }}>
+    okText="Xóa" cancelText="Hủy" onConfirm={async () => { if (await save(current => removeClass(current, group.id))) onDeleted?.() }}>
     <Button danger {...props}>Xóa</Button>
   </Popconfirm>
 }
@@ -124,6 +125,7 @@ function ClassAssignment({ data, save, query }) {
   })
   const [draft, setDraft] = useState([])
   const [feedback, setFeedback] = useState(null)
+  const [submit, saving] = useSaving(save)
   const unsaved = draft.length > 0 || checked.length > 0
   const { confirmLeave } = useUnsavedChanges(unsaved, 'Danh sách xếp lớp có thay đổi chưa lưu. Rời màn hình?')
 
@@ -159,8 +161,8 @@ function ClassAssignment({ data, save, query }) {
     setFeedback(null)
   }
 
-  function commit() {
-    if (!save(current => assignRoster(current, classId, draft))) return
+  async function commit() {
+    if (!await submit(current => assignRoster(current, classId, draft))) return
     const count = draft.length
     clear()
     setFeedback({ type: 'success', title: 'Đã xếp lớp cho ' + count + ' học sinh.' })
@@ -220,7 +222,7 @@ function ClassAssignment({ data, save, query }) {
         </div>
         <div className={styles.commit}>
           <div className={shared.actions}>
-            <Button type="primary" disabled={!draft.length} onClick={commit}>Lưu danh sách lớp</Button>
+            <Button type="primary" loading={saving} disabled={!draft.length} onClick={() => void commit()}>Lưu danh sách lớp</Button>
             <Button disabled={!unsaved} onClick={clear}>Hủy thay đổi</Button>
           </div>
           {unsaved && <span role="status">{draft.length} bổ sung dự kiến · Chưa lưu</span>}

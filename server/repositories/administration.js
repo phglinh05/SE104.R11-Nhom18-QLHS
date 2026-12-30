@@ -98,6 +98,11 @@ export function administrationRepository(db) {
     setAccountLocked(id, version, locked) {
       return conditional('UPDATE TAIKHOAN SET BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?', [locked, id, version])
     },
+    // User app chỉ được ghi PasswordHash, không đọc lại được.
+    setPassword(id, version, hash, locked) {
+      return conditional('UPDATE TAIKHOAN SET PasswordHash=?,BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?',
+        [hash, locked, id, version])
+    },
     updatePolicy(version, { minAge, maxAge, capacity, subjectPass, semesterPass }) {
       return conditional(`UPDATE THAMSO SET TuoiToiThieu=?,TuoiToiDa=?,SiSoToiDa=?,DiemDatMon=?,DiemDatHocKy=?,PhienBan=PhienBan+1
         WHERE Id=1 AND PhienBan=?`, [minAge, maxAge, capacity, subjectPass, semesterPass, version])

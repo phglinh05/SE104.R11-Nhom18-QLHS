@@ -105,7 +105,7 @@ export function administrationServices(run, clock = today) {
       return run(actor, ['ADMIN', 'TEACHER'], async context => {
         if (actor.role === 'TEACHER') {
           const scope = await teacherScope(context, termId)
-          if (classId == null) return scope
+          if (classId == null) return { homerooms: scope.homerooms, slots: scope.slots }
           id(classId, 'class')
           if (!canReadClass(scope, classId)) fail('FORBIDDEN', 'Class outside assignment')
           return { homerooms: scope.homerooms.filter(row => row.MaLop === classId),

@@ -14,7 +14,7 @@ export function feId(kind, serverId) {
   return aliases.get(key(kind, serverId)) ?? prefixes[kind] + String(serverId).padStart(3, '0')
 }
 
-function serverIdOf(kind, value, list, created) {
+export function serverIdOf(kind, value, list, created) {
   if (!value) return null
   if (created?.has(value)) return created.get(value)
   const row = list.find(item => feId(kind, item.id) === value)
@@ -28,6 +28,12 @@ const termIdOf = (dto, number) => {
   const term = dto.terms.find(row => String(row.number) === String(number))
   if (!term) throw new Error('Năm học hiện tại chưa có học kỳ ' + number + '.')
   return term.id
+}
+
+// Chủ nhiệm áp dụng cả năm; học kỳ hiện tại đã chốt thì ghi theo học kỳ còn mở.
+const homeroomTerm = dto => {
+  const open = dto.terms.filter(row => !row.closed)
+  return (open.find(row => row.id === dto.currentTermId) ?? open[0] ?? dto.terms[0])?.id
 }
 
 function studentClass(dto, student) {
@@ -55,17 +61,23 @@ export function toAcademicData(dto) {
   return {
     regulations: { minAge: dto.policy.minAge, maxAge: dto.policy.maxAge, capacity: dto.policy.capacity,
       subjectPass: number(dto.policy.subjectPass), semesterPass: number(dto.policy.semesterPass) },
+    closedTerms: dto.terms.filter(row => row.closed).map(row => String(row.number)),
+    termRules: Object.fromEntries(dto.terms.filter(row => row.closed)
+      .map(row => [String(row.number), { subjectPass: number(row.subjectPass), semesterPass: number(row.semesterPass) }])),
     classes: dto.classes.map(row => ({ id: classOf(row.id), name: row.name, level: row.level,
       homeroom: feId('teacher', row.homeroomTeacherId), active: row.active })),
     students: dto.students.map(row => ({ id: feId('student', row.id), name: row.name, gender: row.gender, birth: row.birth,
       address: row.address, email: row.email, classId: row.left ? '' : studentClass(dto, row),
-      left: row.left ? { date: row.left.date, reason: row.left.reason, classId: classOf(row.left.classId) } : null,
+      left: row.left ? { date: row.left.date, reason: row.left.reason, note: row.left.note ?? '', classId: classOf(row.left.classId) } : null,
+      graduated: row.graduated ?? null, repeats: row.repeats ?? 0,
       termClasses: termClasses(dto, row), previous: row.previous ?? null })),
     teachers: dto.teachers.map(row => ({ id: feId('teacher', row.id), name: row.name, email: row.email, active: row.active })),
     subjects: dto.subjects.map(row => ({ id: feId('subject', row.id), name: row.name, active: row.active,
       countedTerms: row.offeredTerms?.map(termId => termNumber(dto, termId)) })),
     marks,
     assignments,
+    permissions: (dto.permissions ?? []).map(row => ({ id: row.id, teacherId: feId('teacher', row.teacherId), classId: classOf(row.classId),
+      subjectId: feId('subject', row.subjectId), term: termNumber(dto, row.termId), type: row.type })),
     accounts: dto.accounts.map(row => ({ id: feId('account', row.id), username: row.username, role: row.role,
       profileId: row.role === 'TEACHER' ? feId('teacher', row.teacherId) : row.role === 'STUDENT' ? feId('student', row.studentId) : '',
       name: row.adminName ?? '', email: row.email, locked: row.locked })),
@@ -151,7 +163,7 @@ export async function pushChanges(before, after, dto) {
     if (previous && Boolean(previous.left) !== Boolean(student.left)) {
       const server = dto.students.find(row => feId('student', row.id) === student.id)
       await http.put('/students/' + server.id + '/leave', { version: server.version,
-        leave: student.left ? { date: student.left.date, reason: student.left.reason } : null })
+        leave: student.left ? { date: student.left.date, reason: student.left.reason, note: student.left.note || null } : null })
       if (student.left) leaving.add(student.id)
       continue
     }
@@ -174,7 +186,7 @@ export async function pushChanges(before, after, dto) {
     const previous = before.classes.find(row => row.id === group.id)
     if ((previous?.homeroom ?? '') === (group.homeroom ?? '')) continue
     await http.put('/classes/' + serverIdOf('class', group.id, dto.classes, created) + '/homeroom', {
-      termId: dto.currentTermId ?? dto.terms[0]?.id,
+      termId: homeroomTerm(dto),
       teacherId: group.homeroom ? serverIdOf('teacher', group.homeroom, dto.teachers, created) : null })
   }
 

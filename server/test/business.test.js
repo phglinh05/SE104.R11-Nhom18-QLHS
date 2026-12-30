@@ -6,10 +6,10 @@ import { administrationRepository } from '../repositories/administration.js'
 import { inTransaction } from '../repositories/transaction.js'
 import { createBusinessServices } from '../services/index.js'
 import { trustedActor } from '../services/foundation.js'
-import { provisionalStatus, semesterAverage, subjectAverage } from '../services/results.js'
+import { provisionalStatus, rounded, semesterAverage, subjectAverage } from '../services/results.js'
 import { makeAcademicFixture } from './fixtures/academic.js'
 
-test('exact result arithmetic preserves zero, incomplete sets and the threshold boundary', () => {
+test('result arithmetic preserves zero and incomplete sets; pass rule uses the two-decimal rounded average', () => {
   const near = subjectAverage({ Diem15Phut: '4.99', Diem1Tiet: '5.00' })
   const zero = subjectAverage({ Diem15Phut: '0.00', Diem1Tiet: '0.00' })
   assert.deepEqual(near, { numerator: 1499, denominator: 300 })
@@ -17,7 +17,14 @@ test('exact result arithmetic preserves zero, incomplete sets and the threshold 
   assert.equal(subjectAverage({ Diem15Phut: '0.00', Diem1Tiet: null }), null)
   assert.equal(semesterAverage([zero, null]), null)
   assert.deepEqual(semesterAverage([zero, near]), { numerator: 1499, denominator: 600 })
-  assert.equal(provisionalStatus(near, { subjectPass: '5.00' }), 'failed')
+  // 4,9967 hiển thị 5 nên được tính đạt; 4,99 hiển thị 4,99 nên chưa đạt
+  assert.equal(rounded(near), 5)
+  assert.equal(provisionalStatus(near, { subjectPass: '5.00' }), 'passed')
+  const below = subjectAverage({ Diem15Phut: '4.99', Diem1Tiet: '4.99' })
+  assert.equal(rounded(below), 4.99)
+  assert.equal(provisionalStatus(below, { subjectPass: '5.00' }), 'failed')
+  assert.equal(rounded({ numerator: 2003, denominator: 600 }), 3.34)
+  assert.equal(rounded({ numerator: 999, denominator: 600 }), 1.67)
 })
 
 test('BUS last Admin race on dedicated empty account fixture', {

@@ -1,5 +1,12 @@
 export const rules = Object.freeze({ minAge: 15, maxAge: 20, capacity: 40, subjectPass: 5, semesterPass: 5 })
-export const currentRules = data => ({ ...rules, ...data?.regulations })
+// Có `term` thì lấy điểm đạt của học kỳ đó: kỳ đã chốt giữ điểm đạt tại lúc chốt.
+export const currentRules = (data, term) => ({ ...rules, ...data?.regulations, ...data?.termRules?.[term] })
+export const isClosedTerm = (data, term) => Boolean(data?.closedTerms?.includes(String(term)))
+const closedTermError = 'Học kỳ đã chốt nên không sửa được. Mở lại học kỳ ở trang Xét lên lớp.'
+
+// Điểm trung bình làm tròn 2 chữ số (giống BUS). Xét đạt theo đúng số đang hiển thị.
+export const roundScore = value => Math.round(value * 100 + 1e-7) / 100
+export const reaches = (average, threshold) => average != null && roundScore(average) >= threshold
 
 export function regulationErrors(values) {
   const errors = {}
@@ -79,7 +86,7 @@ export function readAcademicData() {
     return { data: seed, loadError: true }
   }
 }
-export const displayScore = (value, empty = '—') => value == null ? empty : value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+export const displayScore = (value, empty = '—') => value == null ? empty : roundScore(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 export const find = (list, id) => list.find(item => item.id === id)
 export const normalize = value => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/g, 'd').trim()
 export function slotKey(classId, subjectId, term) {
@@ -90,8 +97,10 @@ export const newId = prefix => prefix + '-' + crypto.randomUUID().slice(0, 8).to
 // Lớp của học sinh trong một học kỳ (sau khi chuyển lớp, hai học kỳ có thể khác lớp).
 export const classIn = (student, term) => (student.termClasses ? student.termClasses[term] ?? '' : student.classId)
 export const countedIn = (subject, term) => subject.countedTerms?.includes(String(term)) ?? subject.counted ?? subject.active
+// Đã hoàn thành lớp 12 ở năm trước (đã hoặc chưa xác nhận tốt nghiệp) và không học năm đang xem.
+export const hasFinished = student => !student.classId && !student.left && (Boolean(student.graduated) || student.previous?.outcome === 'completed')
 // Học sinh có kết quả năm trước chỉ được xếp vào khối theo kết quả xét lên lớp.
-export const fitsLevel = (student, level) => !student.left && (!student.previous || student.previous.nextLevel === level)
+export const fitsLevel = (student, level) => !student.left && !student.graduated && (!student.previous || student.previous.nextLevel === level)
 
 export function saveClassDefinition(data, { id, name, level }) {
   const label = name.trim()
@@ -126,12 +135,13 @@ export function removeSubject(data, id) {
 export const hasMarks = (data, studentId) =>
   Object.entries(data.marks).some(([key, pair]) => key.startsWith(studentId + '/') && pair.some(value => value != null))
 
-export const leaveReasons = ['Nghỉ học', 'Chuyển trường']
+export const leaveReasons = ['Nghỉ học', 'Chuyển trường', 'Buộc thôi học']
 
 // leave = null: đi học lại, trở về lớp trước khi nghỉ.
 export function setStudentLeave(data, id, leave, today = new Date().toLocaleDateString('sv-SE')) {
   const student = find(data.students, id)
   if (!student) throw new Error('Không tìm thấy học sinh.')
+  if (leave && student.graduated) throw new Error('Học sinh đã được xác nhận tốt nghiệp.')
   if (leave && (!leave.date || leave.date > today)) throw new Error('Ngày nghỉ không được để trống hoặc sau hôm nay.')
   const next = leave ? { left: { ...leave, classId: student.classId }, classId: '' } : { left: null, classId: student.left?.classId ?? '' }
   return { ...data, students: data.students.map(row => row.id === id ? { ...row, ...next } : row),
@@ -158,6 +168,7 @@ export function assignTeacher(data, { classId, subjectId, term, teacherId }) {
     return { ...data, classes: data.classes.map(row => row.id === classId ? { ...row, homeroom: teacherId } : row) }
   }
   if (!find(data.subjects, subjectId)?.active || !semesters.includes(term)) throw new Error('Môn hoặc học kỳ không hợp lệ.')
+  if (isClosedTerm(data, term)) throw new Error(closedTermError)
   return { ...data, assignments: { ...data.assignments, [slotKey(classId, subjectId, term)]: teacherId } }
 }
 
@@ -184,6 +195,7 @@ export function saveGradeboard(data, { classId, subjectId, term, draft }) {
   if (!find(data.classes, classId) || !find(data.subjects, subjectId)?.active || !semesters.includes(term)) {
     throw new Error('Lớp, môn hoặc học kỳ không hợp lệ.')
   }
+  if (isClosedTerm(data, term)) throw new Error(closedTermError)
   const marks = { ...data.marks }
   for (const [studentId, raw] of Object.entries(draft)) {
     const student = find(data.students, studentId)
@@ -211,13 +223,13 @@ export function checkGradeDraft(data, { draft, subjectId, term }, baseline) {
   if (changed) throw new Error('Điểm đã thay đổi ở phiên khác. Hủy bản nháp rồi kiểm tra điểm mới trước khi nhập lại.')
 }
 
-export function semesterResult(data, studentId, term, policy = currentRules(data)) {
+export function semesterResult(data, studentId, term, policy = currentRules(data, term)) {
   const averages = data.subjects.filter(subject => countedIn(subject, term))
     .map(subject => subjectAverage(data.marks[markKey(studentId, subject.id, term)]))
   if (!averages.length || averages.some(score => score == null)) return { average: null, pass: false }
   // Cộng theo đơn vị 1/300 (giống BUS) để điểm đúng bằng ngưỡng không bị lệch do số thực.
   const average = averages.reduce((sum, score) => sum + Math.round(score * 300), 0) / (300 * averages.length)
-  return { average, pass: average >= policy.semesterPass && averages.every(score => score >= policy.subjectPass) }
+  return { average, pass: reaches(average, policy.semesterPass) && averages.every(score => reaches(score, policy.subjectPass)) }
 }
 
 export function studentIssue(values, students, id, currentYear = new Date().getFullYear()) {
@@ -255,14 +267,14 @@ export function assignRoster(data, classId, ids) {
   return { ...data, students: data.students.map(student => selected.has(student.id) ? { ...student, classId, termClasses: undefined } : student) }
 }
 
-export function reportDraft(data, { type, term, subjectId, level }, policy = currentRules(data)) {
+export function reportDraft(data, { type, term, subjectId, level }, policy = currentRules(data, term)) {
   const subject = find(data.subjects, subjectId)
   const rows = data.classes.filter(group => !level || group.level === level).map(group => {
     const roster = data.students.filter(student => classIn(student, term) === group.id)
     const results = roster.map(student => {
       if (type === 'semester') return semesterResult(data, student.id, term, policy)
       const average = subjectAverage(data.marks[markKey(student.id, subjectId, term)])
-      return { average, pass: average != null && average >= policy.subjectPass }
+      return { average, pass: reaches(average, policy.subjectPass) }
     })
     const pass = results.filter(result => result.pass).length
     const missing = results.filter(result => result.average == null).length

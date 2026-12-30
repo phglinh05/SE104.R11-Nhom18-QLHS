@@ -9,7 +9,7 @@ const number = value => (value == null ? null : Number(value))
 const termOf = (dto, term) => dto.terms.find(row => String(row.number) === term)
 
 export function toTeacherData(dto, term) {
-  const view = termOf(dto, term) ?? { classes: [], students: [], subjects: [], teaching: [], grades: [], reports: [] }
+  const view = termOf(dto, term) ?? { classes: [], students: [], subjects: [], teaching: [], grades: [], permissions: [], reports: [] }
   const classId = id => feId('class', id)
   const subjectId = id => feId('subject', id)
   const me = { id: feId('teacher', dto.teacher.id), name: dto.teacher.name, email: dto.teacher.email }
@@ -19,7 +19,8 @@ export function toTeacherData(dto, term) {
   for (const row of view.teaching) know(row.teacherId, row.teacher)
   return {
     closed: Boolean(view.closed),
-    regulations: { subjectPass: Number(dto.policy.subjectPass), semesterPass: Number(dto.policy.semesterPass) },
+    closedTerms: view.closed ? [term] : [],
+    regulations: { subjectPass: Number((view.policy ?? dto.policy).subjectPass), semesterPass: Number((view.policy ?? dto.policy).semesterPass) },
     classes: view.classes.map(row => ({ id: classId(row.id), name: row.name, level: row.level, active: row.active,
       homeroom: feId('teacher', row.homeroomTeacherId) })),
     students: view.students.map(row => ({ id: feId('student', row.id), name: row.name, classId: classId(row.classId) })),
@@ -30,6 +31,8 @@ export function toTeacherData(dto, term) {
       [number(row.shortScore), number(row.periodScore)]])),
     assignments: Object.fromEntries(view.teaching.map(row => [slotKey(classId(row.classId), subjectId(row.subjectId), term),
       feId('teacher', row.teacherId)])),
+    // Quyền Admin cấp thêm ngoài phân công
+    permissions: (view.permissions ?? []).map(row => ({ id: row.id, classId: classId(row.classId), subjectId: subjectId(row.subjectId), type: row.type })),
     accounts: [{ id: 'TK', role: 'TEACHER', profileId: me.id, username: dto.account.username, email: dto.account.email, locked: false }],
     reports: view.reports.map(row => ({ id: feId(row.type + 'Report', row.id), type: row.type, term, level: row.levelLabel ?? '',
       subjectId: row.subjectId == null ? undefined : subjectId(row.subjectId), subjectName: row.subjectName ?? undefined,

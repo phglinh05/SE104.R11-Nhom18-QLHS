@@ -52,6 +52,17 @@ export function adminRoutes({ bus, requireSession }) {
     res.json(await bus.administration.saveTeacher(req.actor, { id: parseId(req.params.id, 'id'), name, email, active, version }))
   })
 
+  // Quyền bổ sung cho giáo viên (ngoài phân công)
+  router.post('/teachers/:id/permissions', async (req, res) => {
+    const { type, classId, termId, subjectIds } = body(req)
+    res.status(201).json(await bus.teacherPermissions.grant(req.actor, { teacherId: parseId(req.params.id, 'id'),
+      type, classId, termId, subjectIds }))
+  })
+  router.delete('/teacher-permissions/:id', async (req, res) => {
+    await bus.teacherPermissions.revoke(req.actor, parseId(req.params.id, 'id'))
+    res.status(204).end()
+  })
+
   // W08 — Lớp học và xếp lớp
   router.post('/classes', async (req, res) => {
     const { name, levelId, yearId } = body(req)
@@ -82,6 +93,19 @@ export function adminRoutes({ bus, requireSession }) {
   })
   router.post('/promotion', async (req, res) => {
     res.json(await bus.schoolYear.placeAll(req.actor, body(req).placements))
+  })
+  router.post('/promotion/graduates', async (req, res) => {
+    const { yearId, studentIds } = body(req)
+    res.json(await bus.schoolYear.graduate(req.actor, yearId, studentIds))
+  })
+  router.delete('/students/:id/graduation', async (req, res) => {
+    res.json(await bus.schoolYear.undoGraduation(req.actor, parseId(req.params.id, 'id'), parseId(req.query.version, 'version')))
+  })
+  router.post('/terms/:id/close', async (req, res) => {
+    res.json(await bus.schoolYear.closeTerm(req.actor, parseId(req.params.id, 'id')))
+  })
+  router.post('/terms/:id/reopen', async (req, res) => {
+    res.json(await bus.schoolYear.reopenTerm(req.actor, parseId(req.params.id, 'id')))
   })
   router.put('/students/:id/leave', async (req, res) => {
     const { version, leave = null } = body(req)
@@ -167,6 +191,10 @@ export function adminRoutes({ bus, requireSession }) {
   router.patch('/accounts/:id', async (req, res) => {
     const { username, name, email, version } = body(req)
     res.json(await bus.directory.updateAccount(req.actor, parseId(req.params.id, 'id'), { username, name, email, version }))
+  })
+  router.post('/accounts/:id/password', async (req, res) => {
+    const { version, unlock } = body(req)
+    res.json(await bus.accounts.issuePassword(req.actor, parseId(req.params.id, 'id'), { version, unlock }))
   })
   router.put('/accounts/:id/status', async (req, res) => {
     const { locked, version } = body(req)

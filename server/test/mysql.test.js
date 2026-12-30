@@ -26,7 +26,7 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
       assert.match(status.version, /^8\.4\./u)
       assert.equal(status.applied, 0)
       const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')
-      assert.equal(total, 21)
+      assert.equal(total, 22)
       assert.equal((await administrationRepository(app).currentPolicy()).DiemDatMon, '5.00')
       await assert.rejects(app.query('SELECT PasswordHash FROM TAIKHOAN'), { code: 'ER_COLUMNACCESS_DENIED_ERROR' })
       await assert.rejects(app.query('DELETE FROM NHATKYNGHIEPVU WHERE 1=0'), { code: 'ER_TABLEACCESS_DENIED_ERROR' })

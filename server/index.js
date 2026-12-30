@@ -1,7 +1,9 @@
 import express from 'express'
 import cors from 'cors'
+import { resolve } from 'node:path'
 import pool, { createDatabasePool } from './config/db.js'
 import { apiRouter } from './http/api.js'
+import { clientRouter } from './http/client.js'
 import { errorHandler } from './http/errors.js'
 import { credentialRepository } from './repositories/credentials.js'
 import { createAuthServices } from './services/auth.js'
@@ -26,6 +28,8 @@ app.get('/api/ready', async (req, res) => {
 })
 
 app.use('/api', apiRouter({ bus, auth }))
+// Bản triển khai một cổng: đặt CLIENT_DIST tới thư mục build của client. Khi dev thì Vite tự phục vụ giao diện.
+if (process.env.CLIENT_DIST) app.use(clientRouter(resolve(process.env.CLIENT_DIST)))
 app.use(errorHandler)
 
 const PORT = process.env.PORT || 3000

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SelectField, SemesterOptions, SearchField } from './academicUi.jsx'
-import { boardStatus, checkGradeDraft, classIn, displayScore, find, gradeLevels, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
+import { boardStatus, checkGradeDraft, classIn, displayScore, find, gradeLevels, isClosedTerm, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
@@ -91,7 +91,8 @@ function GradeEditor({ data, save, query }) {
   const dirty = Object.keys(draft).length > 0
   const subject = find(data.subjects, subjectId)
   const teacher = find(data.teachers, data.assignments[slotKey(classId, subjectId, term)])
-  const entering = subject?.active
+  const closed = isClosedTerm(data, term)
+  const entering = subject?.active && !closed
   const { confirmLeave } = useUnsavedChanges(dirty, 'Bỏ các thay đổi điểm chưa lưu?')
 
   function changeContext(setValue) {
@@ -105,7 +106,7 @@ function GradeEditor({ data, save, query }) {
   }
 
   return <>
-    <Heading title={entering ? 'Nhập bảng điểm' : 'Bảng điểm lịch sử'} actions={
+    <Heading title={entering ? 'Nhập bảng điểm' : closed ? 'Bảng điểm đã chốt' : 'Bảng điểm lịch sử'} actions={
       <AcademicLink to="grades" query={{ classId, subjectId, semester: term }}>Quản lý bảng điểm</AcademicLink>}>
       <p>{find(data.classes, classId)?.name} · {subject?.name} · Học kỳ {term} · {teacher?.name ?? 'Chưa phân công giáo viên'}</p>
     </Heading>
@@ -120,9 +121,9 @@ function GradeEditor({ data, save, query }) {
         <SelectField label="Học kỳ" value={term} onChange={changeContext(setTerm)}><SemesterOptions /></SelectField>
         {!entering && <SelectField label="Trạng thái" value={status} onChange={event => setStatus(event.target.value)}><option value="">Tất cả</option><option value="incomplete">Chưa đủ điểm</option></SelectField>}
       </AcademicToolbar>
-      {!entering && <Alert type="info" title="Môn đã ngừng áp dụng. Chỉ xem điểm lịch sử." />}
+      {!entering && <Alert type="info" title={closed ? 'Học kỳ ' + term + ' đã chốt. Muốn sửa điểm thì mở lại học kỳ ở trang Xét lên lớp.' : 'Môn đã ngừng áp dụng. Chỉ xem điểm lịch sử.'} />}
       <GradeGrid key={[classId, subjectId, term].join('/')} data={data} save={save} rows={data.students.filter(row => classIn(row, term) === classId)}
-        classId={classId} subjectId={subjectId} term={term} status={status} editing={entering && subject?.active}
+        classId={classId} subjectId={subjectId} term={term} status={status} editing={entering}
         draft={draft} setDraft={setDraft} />
     </section>
     {!dirty && <AcademicLink to="subjectReport" query={{ semester: term, subjectId, gradeLevel: find(data.classes, classId)?.level }}>Tổng kết môn</AcademicLink>}

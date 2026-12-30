@@ -1,5 +1,5 @@
 import { fail, id, required } from './foundation.js'
-import { provisionalStatus, semesterAverage, subjectAverage, termPolicy } from './results.js'
+import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
 import { pickTerm, pickYear } from './adminDirectory.js'
 import { judgeStudents } from './schoolYear.js'
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
@@ -16,7 +16,6 @@ function selfOnly(actor, studentId) {
 }
 
 const toNumber = value => (value == null ? null : Number(value))
-const fraction = value => (value === null ? null : value.numerator / value.denominator)
 
 function termRows(history) {
   return history.map(row => ({
@@ -34,7 +33,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
     name: row.TenMonHoc,
     shortScore: toNumber(row.Diem15Phut),
     periodScore: toNumber(row.Diem1Tiet),
-    average: fraction(averages[index]),
+    average: rounded(averages[index]),
     status: provisionalStatus(averages[index], policy),
   }))
   const semester = semesterAverage(averages)
@@ -45,7 +44,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
     policy: { subjectPass: Number(policy.subjectPass), semesterPass: Number(policy.semesterPass) },
     subjects,
     counts,
-    semester: { average: fraction(semester), status: provisionalStatus(semester, policy, semester === null ? null : averages) },
+    semester: { average: rounded(semester), status: provisionalStatus(semester, policy, semester === null ? null : averages) },
   }
 }
 

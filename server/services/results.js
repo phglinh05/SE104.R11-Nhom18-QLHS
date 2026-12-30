@@ -11,9 +11,14 @@ export function semesterAverage(averages) {
   return { numerator: averages.reduce((sum, value) => sum + value.numerator, 0), denominator: 300 * averages.length }
 }
 
-// Candidate classification from the demo. No official rounding or classification is inferred.
+// Điểm trung bình làm tròn 2 chữ số (nửa lên), tính bằng số nguyên theo đơn vị 0,01.
+const hundredths = ({ numerator, denominator }) => Math.floor((200 * numerator + denominator) / (2 * denominator))
+
+export const rounded = average => (average === null ? null : hundredths(average) / 100)
+
+// Xét đạt theo điểm đã làm tròn, đúng bằng số hiển thị: 4,997 hiển thị 5 thì tính là 5.
 function reaches(average, threshold) {
-  return average.numerator * 100 >= Number(decimal(threshold).replace('.', '')) * average.denominator
+  return hundredths(average) >= Number(decimal(threshold).replace('.', ''))
 }
 
 export function provisionalStatus(average, policy, subjects = null) {

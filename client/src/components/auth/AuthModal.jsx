@@ -55,7 +55,7 @@ function AuthContent({ authenticate, sessionError }) {
               setFeedback('')
               return submit(() => authenticate(values), setOperation)
             }}
-            onForgotPassword={() => setFeedback('Chức năng quên mật khẩu chưa được kết nối với máy chủ.')}
+            onForgotPassword={() => setFeedback('Hãy liên hệ quản trị viên của trường để được cấp lại mật khẩu.')}
             pending={operation.status === 'submitting'}
             fieldErrors={error?.kind === 'validation' ? error.fields : undefined}
             feedback={notice}

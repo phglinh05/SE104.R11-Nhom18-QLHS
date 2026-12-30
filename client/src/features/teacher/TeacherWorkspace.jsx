@@ -5,8 +5,9 @@ import { EmptyState, ErrorState } from '../../components/common'
 import { devWorkspacePath } from '../../routes/workspaceRoutes.js'
 import { accountsOf } from '../admin/academics/accountData.js'
 import { AcademicLedger, AcademicToolbar, Heading, SearchField, SelectField, SemesterField } from '../admin/academics/academicUi.jsx'
-import { currentRules, displayScore, find, markKey, normalize, reportDraft, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { currentRules, displayScore, find, markKey, normalize, reaches, reportDraft, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
 import { feId } from '../admin/academics/serverAcademicData.js'
+import { permissionTypes } from '../admin/academics/permissionData.js'
 import { GradeGrid } from '../admin/academics/Gradebook.jsx'
 import { useUnsavedChanges } from '../admin/academics/useUnsavedChanges.js'
 import styles from '../admin/academics/Academics.module.css'
@@ -46,7 +47,7 @@ function BoardTable({ slots, term, showClass = false }) {
     { title: 'Môn học', render: (_, slot) => slot.subject.name },
     { title: 'Đủ điểm', align: 'right', render: (_, slot) => slot.completed + '/' + slot.roster.length },
     { title: 'Trạng thái', render: (_, slot) => stateLabels[slot.state] },
-    { title: 'Quyền', render: (_, slot) => slot.writable ? 'Nhập điểm' : 'Chỉ xem' },
+    { title: 'Quyền', render: (_, slot) => (slot.writable ? 'Nhập điểm' : 'Chỉ xem') + (slot.granted ? ' · Được cấp thêm' : '') },
     { title: 'Bảng điểm', render: (_, slot) => <TeacherLink to="grades" query={{ semester: term, classId: slot.group.id, subjectId: slot.subject.id }}>
       {slot.writable ? 'Mở bảng điểm' : 'Xem bảng điểm'}
     </TeacherLink> },
@@ -55,12 +56,13 @@ function BoardTable({ slots, term, showClass = false }) {
 
 function Overview({ scope, term, setTerm }) {
   const teaching = scope.slots.filter(slot => !slot.homeroomOnly)
+  const assigned = teaching.filter(slot => !slot.granted)
   const pending = teaching.filter(slot => slot.writable && slot.roster.length > 0 && slot.state !== 'complete')
   return <>
     <Heading title="Tổng quan" actions={<TermField value={term} change={setTerm} />} />
     <div className={dashboardStyles.kpis}>
-      {[['Lớp giảng dạy', new Set(teaching.map(slot => slot.group.id)).size, 'classes', { view: 'teaching' }],
-        ['Môn phụ trách', new Set(teaching.map(slot => slot.subject.id)).size, 'classes', { view: 'teaching' }],
+      {[['Lớp giảng dạy', new Set(assigned.map(slot => slot.group.id)).size, 'classes', { view: 'teaching' }],
+        ['Môn phụ trách', new Set(assigned.map(slot => slot.subject.id)).size, 'classes', { view: 'teaching' }],
         ['Lớp chủ nhiệm', scope.homerooms.map(group => group.name).join(', ') || '—', 'classes', { view: 'homeroom' }],
         ['Bảng điểm chưa hoàn thành', pending.length, 'grades', { status: 'incomplete' }]].map(([label, value, to, query]) =>
         <TeacherLink key={label} className={dashboardStyles.kpi} to={to} query={{ semester: term, ...query }}>
@@ -112,7 +114,7 @@ function Classes({ data, scope, term, setTerm, query }) {
     (!subjectId || scope.slots.some(slot => slot.group.id === group.id && slot.subject.id === subjectId)))
   const selected = requested ? find(scope.classes, requested) : undefined
   const slots = scope.slots.filter(slot => slot.group.id === selected?.id && (!subjectId || slot.subject.id === subjectId))
-  const homeroom = scope.homerooms.includes(selected)
+  const fullClass = scope.fullClasses.includes(selected)
   return <>
     <Heading title="Lớp phụ trách" />
     <section className={styles.dataSurface}>
@@ -128,8 +130,9 @@ function Classes({ data, scope, term, setTerm, query }) {
         { title: 'Khối', dataIndex: 'level' },
         { title: 'Sĩ số', align: 'right', render: (_, group) => scope.students.filter(row => row.classId === group.id).length },
         { title: 'Phụ trách', render: (_, group) => [
-          scope.homerooms.includes(group) ? 'Chủ nhiệm' : '',
-          ...scope.slots.filter(slot => slot.group.id === group.id && !slot.homeroomOnly).map(slot => slot.subject.name),
+          scope.homerooms.includes(group) ? 'Chủ nhiệm' : scope.fullClasses.includes(group) ? 'Xem cả lớp (được cấp thêm)' : '',
+          ...scope.slots.filter(slot => slot.group.id === group.id && !slot.homeroomOnly)
+            .map(slot => slot.subject.name + (slot.granted ? ' (được cấp thêm)' : '')),
         ].filter(Boolean).join(', ') },
       ]} />
     </section>
@@ -146,7 +149,7 @@ function Classes({ data, scope, term, setTerm, query }) {
       </section>
       <section className={styles.dataSurface}><AcademicToolbar><h2>Bảng điểm lớp {selected.name}</h2></AcademicToolbar>
         <BoardTable slots={slots} term={term} />
-        {homeroom && <AcademicToolbar actions={<TeacherLink to="reports" query={{ semester: term, classId: selected.id }}>Xem kết quả học kỳ của lớp</TeacherLink>} />}
+        {fullClass && <AcademicToolbar actions={<TeacherLink to="reports" query={{ semester: term, classId: selected.id }}>Xem kết quả học kỳ của lớp</TeacherLink>} />}
       </section>
       <section className={styles.dataSurface}>
         <AcademicToolbar><h2>Giáo viên bộ môn</h2></AcademicToolbar>
@@ -165,7 +168,7 @@ function ResultsTable({ data, student, slots, term, homeroom }) {
     const pair = data.marks[markKey(student.id, slot.subject.id, term)]
     const average = subjectAverage(pair)
     return { id: slot.subject.id, name: slot.subject.name, shortScore: pair?.[0], periodScore: pair?.[1], average, state: average == null ? 'Chưa đủ điểm' :
-      average >= currentRules(data).subjectPass ? 'Đạt' : 'Chưa đạt' }
+      reaches(average, currentRules(data, term).subjectPass) ? 'Đạt' : 'Chưa đạt' }
   })
   const result = homeroom ? semesterResult(data, student.id, term) : null
   return <>
@@ -204,7 +207,7 @@ function Students({ data, scope, term, setTerm, query }) {
         ['Mã học sinh', selected.id], ['Lớp', <TeacherLink key="class" to="classes" query={{ semester: term, classId: selected.classId }}>{find(scope.classes, selected.classId)?.name}</TeacherLink>],
       ]} /></RecordSection>
       <RecordSection title="Kết quả học tập"><ResultsTable data={data} student={selected} slots={scope.slots} term={term}
-        homeroom={scope.homerooms.some(group => group.id === selected.classId)} /></RecordSection>
+        homeroom={scope.fullClasses.some(group => group.id === selected.classId)} /></RecordSection>
     </div></div>}
   </>
 }
@@ -251,7 +254,7 @@ function Grades({ data, scope, term, setTerm, query, save, profile }) {
         <AcademicToolbar actions={<TeacherLink to="reports" query={{ classId: board.group.id, subjectId: board.subject.id, semester: term }}>Xem tổng kết môn</TeacherLink>}>
           <h2>{board.group.name} · {board.subject.name} · Học kỳ {term}</h2>
         </AcademicToolbar>
-        {!board.writable && <Alert type="info" title="Bạn có quyền xem bảng điểm này." />}
+        {!board.writable && !data.closed && <Alert type="info" title="Bạn có quyền xem bảng điểm này." />}
         <GradeGrid key={board.key} data={data} save={save} rows={board.roster}
           classId={board.group.id} subjectId={board.subject.id} term={term} editing={board.writable}
           draft={board.writable ? draft : {}} setDraft={setDraft} search={search}
@@ -273,11 +276,11 @@ function Reports({ data, scope, term, setTerm, profile, query }) {
   const [subjectId, setSubjectId] = useState(query.get('subjectId') ?? '')
   const [savedId, setSavedId] = useState('')
   const [previewReport, setPreviewReport] = useState(null)
-  const classes = !isHistory && type === 'semester' ? scope.homerooms : scope.classes
+  const classes = !isHistory && type === 'semester' ? scope.fullClasses : scope.classes
   const group = find(classes, classId)
   const slots = scope.slots.filter(slot => !classId || slot.group.id === classId)
   const selectedSlot = group && slots.find(slot => slot.subject.id === subjectId)
-  const homeroom = group && scope.homerooms.includes(group)
+  const homeroom = group && scope.fullClasses.includes(group)
   const saved = data.reports.filter(report => report.term === term && (!type || report.type === type) &&
     (!subjectId || report.subjectId === subjectId)).flatMap(report => {
     const rows = teacherReportRows(report, scope).filter(row => !classId || row.id === classId)
@@ -346,7 +349,7 @@ function Reports({ data, scope, term, setTerm, profile, query }) {
 
 function Profile({ data, profile, scope, term, setTerm }) {
   const account = accountsOf(data).find(row => row.role === 'TEACHER' && row.profileId === profile.id)
-  const teaching = scope.slots.filter(slot => !slot.homeroomOnly)
+  const teaching = scope.slots.filter(slot => !slot.homeroomOnly && !slot.granted)
   return <>
     <Heading title="Hồ sơ cá nhân" record actions={<TermField value={term} change={setTerm} />} />
     <div className={recordStyles.studentPage}><div className={recordStyles.dossier}>
@@ -361,6 +364,12 @@ function Profile({ data, profile, scope, term, setTerm }) {
         {scope.homerooms.length ? scope.homerooms.map(group => <TeacherLink key={group.id} to="classes"
           query={{ classId: group.id, semester: term, view: 'homeroom' }}>{group.name}</TeacherLink>) : 'Chưa được phân công chủ nhiệm'}
       </RecordSection>
+      {scope.permissions.length > 0 && <RecordSection title="Quyền được cấp thêm">
+        <ul className={styles.bareList}>{scope.permissions.map(row => <li key={row.id}>
+          <TeacherLink to="classes" query={{ classId: row.classId, semester: term }}>{find(scope.classes, row.classId)?.name ?? row.classId}</TeacherLink>
+          <span>{row.subjectId ? (find(data.subjects, row.subjectId)?.name ?? row.subjectId) + ' · ' : ''}{permissionTypes[row.type]}</span>
+        </li>)}</ul>
+      </RecordSection>}
     </div></div>
   </>
 }
@@ -393,7 +402,7 @@ function TeacherScreen({ route, identity, search }) {
   }
   return <>
     {error && <div ref={alertRef}><Alert type="error" title={error} closable onClose={() => setError('')} /></div>}
-    {data.closed && <Alert type="info" showIcon title={`Học kỳ ${term} đã chốt. Quyền xem dữ liệu kỳ đã chốt đang chờ nhóm duyệt.`} />}
+    {data.closed && <Alert type="info" showIcon title={`Học kỳ ${term} đã chốt. Bạn chỉ xem được điểm và báo cáo, không sửa được.`} />}
     <Screen data={data} profile={profile} scope={scope} term={term} setTerm={setTerm} query={query} save={save} />
   </>
 }

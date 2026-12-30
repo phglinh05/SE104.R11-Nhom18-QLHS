@@ -7,6 +7,7 @@ import { reportPdfFilename } from '../../reports/adminReportFilename.js'
 import { missingReportScores, reportColumns, reportTableRows, reportTitle } from '../../reports/reportPresentation.js'
 import { AcademicDocument, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, PrintButton, SelectField, SemesterOptions } from './academicUi.jsx'
 import { find, gradeLevels, newId, reportDraft } from './academicData.js'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
@@ -67,6 +68,7 @@ function ReportBuilder({ type, query, data, save }) {
     data.subjects.find(row => row.active)?.id ?? '')
   const [level, setLevel] = useState(query.get('gradeLevel') ?? '')
   const [draft, setDraft] = useState(null)
+  const [submit, saving] = useSaving(save)
   const navigate = useNavigate()
   const { confirmLeave, afterSave } = useUnsavedChanges(Boolean(draft), 'Báo cáo xem trước chưa được lưu. Rời màn hình?')
   function changeContext(event, setValue) {
@@ -85,9 +87,9 @@ function ReportBuilder({ type, query, data, save }) {
         {type === 'subject' && <SelectField label="Môn học" value={subjectId} onChange={event => changeContext(event, setSubjectId)}>{data.subjects.filter(row => row.active).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</SelectField>}
         <SelectField label="Khối" value={level} onChange={event => changeContext(event, setLevel)}><option value="">Toàn trường</option>{gradeLevels.map(value => <option key={value}>{value}</option>)}</SelectField>
         <Button htmlType="submit" disabled={type === 'subject' && !subjectId}>Xem trước</Button>
-        <Button type="primary" disabled={!draft} onClick={() => {
+        <Button type="primary" loading={saving} disabled={!draft} onClick={async () => {
           const id = newId('BC')
-          if (save(current => ({ ...current, reports: [{ ...draft, id }, ...current.reports] }))) {
+          if (await submit(current => ({ ...current, reports: [{ ...draft, id }, ...current.reports] }))) {
             afterSave(() => navigate(devWorkspacePath('ADMIN', 'reportDetail', { params: { id } })))
           }
         }}>Lưu báo cáo mới</Button>

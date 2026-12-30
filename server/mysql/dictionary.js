@@ -13,7 +13,8 @@ const meanings = {
   PhienBan: ['Phiên bản chống ghi đè', '1'], TenLop: ['Tên lớp trong năm', '10A1'], HoatDong: ['Cờ hoạt động danh mục', '1'],
   MaHocSinh: ['Khóa hồ sơ học sinh ổn định', '101'], HoTen: ['Tên hiển thị của hồ sơ', 'Hồ sơ thử'],
   GioiTinh: ['Giá trị giới tính theo miền đã duyệt ở BUS', 'Nam'], NgaySinh: ['Ngày sinh', '2084-03-01'],
-  NgayNghi: ['Ngày nghỉ học hoặc chuyển trường, NULL là đang học', 'NULL'], LyDoNghi: ['Nghỉ học hoặc Chuyển trường', 'NULL'],
+  NgayNghi: ['Ngày nghỉ học, chuyển trường hoặc thôi học, NULL là đang học', 'NULL'], LyDoNghi: ['Nghỉ học, Chuyển trường hoặc Buộc thôi học', 'NULL'],
+  NgayChot: ['Ngày chốt học kỳ, NULL là đang mở', 'NULL'], GhiChuNghi: ['Trường chuyển đến, số quyết định hoặc ghi chú khi nghỉ', 'NULL'], NgayTotNghiep: ['Ngày xác nhận tốt nghiệp, NULL là chưa', 'NULL'],
   DiaChi: ['Địa chỉ hồ sơ', 'Địa chỉ fixture'], Email: ['Địa chỉ email hồ sơ hoặc projection liên kết', 'fixture@example.test'],
   EmailChuan: ['Email chuẩn hóa tự sinh để kiểm tra trùng', 'fixture@example.test'], XepLuc: ['UTC ghi nhận xếp lớp', '2100-09-01 00:00:00'],
   MaMonHoc: ['Định danh môn ổn định', '5'], TenMonHoc: ['Tên môn danh mục', 'Môn fixture'],
@@ -27,6 +28,9 @@ const meanings = {
   KhoaTaiNguyen: ['Khóa tài nguyên dạng số hoặc tổ hợp số', '1:2:3'], TuongQuan: ['Mã liên kết yêu cầu', 'fixture-request'],
   Truoc: ['Giá trị thay đổi trước thao tác theo allowlist', '{"teacherId":1}'], Sau: ['Giá trị thay đổi sau thao tác theo allowlist', '{"teacherId":2}'],
   MaBangDiem: ['Định danh đầu bảng điểm', '8'], Diem15Phut: ['Điểm 15 phút', '0.00'], Diem1Tiet: ['Điểm một tiết', '9.00'],
+  MaQuyen: ['Định danh quyền bổ sung của giáo viên', '3'],
+  LoaiQuyen: ['XEM_LOP xem cả lớp, XEM_DIEM xem điểm một môn, NHAP_DIEM nhập và sửa điểm một môn', 'NHAP_DIEM'],
+  KhoaMon: ['Mã môn hoặc 0 khi quyền áp dụng cả lớp, tự sinh để chống trùng', '5'],
   MaBaoCaoTKMon: ['Định danh báo cáo tổng kết môn', '9'], MaBaoCaoTKHocKy: ['Định danh báo cáo tổng kết kỳ', '9'],
   NguoiLap: ['Actor lập bản tổng kết', '7'], ThoiDiemLap: ['Thời gian tạo snapshot UTC', '2100-12-01 00:00:00'],
   NhanNamHoc: ['Nhãn năm học tại lúc lập', '2100–2101'], NhanHocKy: ['Nhãn kỳ tại lúc lập', 'Học kỳ I'],
@@ -63,7 +67,7 @@ try {
   const escape = value => String(value).replaceAll('|', '\\|').replace(/[\r\n]+/gu, ' ')
   const group = (rows, key) => Map.groupBy(rows, key)
   const lines = ['# Từ điển dữ liệu Phase 12.2', '',
-    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 005. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
+    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 007. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
     '[Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)', '', '## ERD vật lý', '', '```mermaid', 'erDiagram']
   for (const [name, children] of group(keys.filter(key => key.rt), key => key.t + ':' + key.n)) {
     const { t, rt } = children[0]

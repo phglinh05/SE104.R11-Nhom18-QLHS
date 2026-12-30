@@ -25,6 +25,7 @@ export function toStudentView(dto, semester, year = dto.terms.find(row => row.te
     current: now && { name: now.name, level: now.level, homeroom: now.homeroom ?? undefined },
     year, years: yearsOf(dto), yearResult: dto.yearResult ?? null,
     account: dto.account && { ...dto.account, role: 'STUDENT', locked: false },
+    closed: Boolean(dto.results?.term?.closed),
     results,
     counts: { pass: counts.passed, fail: counts.failed, missing: counts.missing },
     teaching: (group?.teachers ?? []).map(row => ({ id: feId('subject', row.subjectId), subject: row.subject, teacher: row.teacher })),

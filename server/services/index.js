@@ -7,6 +7,7 @@ import { reportServices } from './reports.js'
 import { schoolYearServices } from './schoolYear.js'
 import { studentServices } from './students.js'
 import { studentPortalServices } from './studentPortal.js'
+import { teacherPermissionServices } from './teacherPermissions.js'
 import { teacherPortalServices } from './teacherPortal.js'
 
 export function createBusinessServices(pool, { clock, fixtureSnapshots = false } = {}) {
@@ -18,6 +19,7 @@ export function createBusinessServices(pool, { clock, fixtureSnapshots = false }
     students: studentServices(run, clock),
     studentPortal: studentPortalServices(run, clock),
     teacherPortal: teacherPortalServices(run, clock),
+    teacherPermissions: teacherPermissionServices(run),
     grades: gradeServices(run),
     reports: reportServices(run, { fixtureSnapshots }),
     directory: adminDirectoryServices(run, clock),

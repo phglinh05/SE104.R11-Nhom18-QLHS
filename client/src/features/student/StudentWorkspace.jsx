@@ -70,7 +70,7 @@ function SemesterSummary({ view, term, showYear = false }) {
       <span>Kết quả học kỳ: <strong>{semesterStatus(view)}</strong></span>
       {showYear && view.yearResult && <span>Kết quả cả năm: <strong>{yearResults[view.yearResult.outcome](view.yearResult)}</strong></span>}
     </>}>
-      <h2>Kết quả học kỳ {term}{view.year && ' · ' + yearLabel(view.year)}</h2>
+      <h2>Kết quả học kỳ {term}{view.year && ' · ' + yearLabel(view.year)}{view.closed && ' · Đã chốt'}</h2>
     </AcademicToolbar>
     <dl className={studentStyles.metrics}>{summary.map(([label, value]) =>
       <div key={label} className={studentStyles.metric}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

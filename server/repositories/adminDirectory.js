@@ -19,7 +19,7 @@ export function adminDirectoryRepository(db) {
       return all('SELECT MaNamHoc,NamBatDau,NgayBatDau,NgayKetThuc FROM NAMHOC ORDER BY NamBatDau')
     },
     terms(yearId) {
-      return all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot FROM HOCKY
+      return all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot,NguongMonKhiChot,NguongKyKhiChot FROM HOCKY
         WHERE MaNamHoc=? ORDER BY SoKy`, [yearId])
     },
     levels() {
@@ -35,7 +35,7 @@ export function adminDirectoryRepository(db) {
         WHERE l.MaNamHoc=? ORDER BY k.TenKhoi,l.TenLop`, [yearId])
     },
     students() {
-      return all('SELECT MaHocSinh,HoTen,GioiTinh,NgaySinh,DiaChi,Email,PhienBan,NgayNghi,LyDoNghi FROM HOCSINH ORDER BY MaHocSinh')
+      return all('SELECT MaHocSinh,HoTen,GioiTinh,NgaySinh,DiaChi,Email,PhienBan,NgayNghi,LyDoNghi,GhiChuNghi,NgayTotNghiep FROM HOCSINH ORDER BY MaHocSinh')
     },
     enrollments(yearId) {
       return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,${stillStudying} AS ConHoc FROM XEPLOP e

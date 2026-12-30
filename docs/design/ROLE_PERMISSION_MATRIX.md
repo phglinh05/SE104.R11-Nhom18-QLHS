@@ -19,6 +19,16 @@ Dấu — biểu thị khu vực nằm ngoài quyền đã duyệt cho vai trò.
 ## Kiểm tra phạm vi dữ liệu
 
 - Giáo viên bộ môn và giáo viên chủ nhiệm cùng dùng `TEACHER`. Dữ liệu phân công xác định phạm vi lớp, môn và học kỳ theo thao tác. Quyền sửa điểm cần phân công giảng dạy tương ứng. Phân công chủ nhiệm cấp quyền xem kết quả lớp chủ nhiệm và không tự cấp quyền sửa điểm các môn khác.
+- Admin cấp thêm quyền cho từng giáo viên ngoài phân công, theo lớp và học kỳ, và thu hồi bất cứ lúc nào (Giáo viên › hồ sơ giáo viên › Quyền bổ sung):
+
+  | Quyền | Phạm vi | Giáo viên làm được |
+  |---|---|---|
+  | Nhập và sửa điểm (`editGrades`) | Một hoặc nhiều môn của một lớp | Xem danh sách lớp, xem và nhập, sửa điểm môn đó |
+  | Xem điểm (`viewGrades`) | Một hoặc nhiều môn của một lớp | Xem danh sách lớp và điểm môn đó |
+  | Xem cả lớp (`viewClass`) | Một lớp | Xem điểm mọi môn, kết quả học kỳ và báo cáo của lớp như chủ nhiệm |
+
+  Quyền bổ sung không thay đổi phân công giảng dạy hay chủ nhiệm.
+- Chỉ `ADMIN` chốt và mở lại học kỳ, xác nhận tốt nghiệp, cho nghỉ, chuyển trường hoặc buộc thôi học. Kỳ đã chốt thì mọi vai trò chỉ xem; giáo viên vẫn xem được các lớp trong phạm vi của mình ở kỳ đó.
 - `STUDENT` chỉ đọc dữ liệu học tập và hồ sơ cá nhân. Thông tin lớp phục vụ mục Lớp của tôi. Điểm và thông tin riêng tư của học sinh khác nằm ngoài quyền truy cập.
 - Backend phải kiểm tra vai trò và phạm vi bản ghi ở mỗi thao tác được bảo vệ. Ẩn menu ở frontend chỉ phục vụ điều hướng.
 
