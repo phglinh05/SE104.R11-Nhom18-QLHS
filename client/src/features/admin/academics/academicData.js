@@ -91,7 +91,7 @@ export const newId = prefix => prefix + '-' + crypto.randomUUID().slice(0, 8).to
 export const classIn = (student, term) => (student.termClasses ? student.termClasses[term] ?? '' : student.classId)
 export const countedIn = (subject, term) => subject.countedTerms?.includes(String(term)) ?? subject.counted ?? subject.active
 // Học sinh có kết quả năm trước chỉ được xếp vào khối theo kết quả xét lên lớp.
-export const fitsLevel = (student, level) => !student.previous || student.previous.nextLevel === level
+export const fitsLevel = (student, level) => !student.left && (!student.previous || student.previous.nextLevel === level)
 
 export function saveClassDefinition(data, { id, name, level }) {
   const label = name.trim()
@@ -125,6 +125,18 @@ export function removeSubject(data, id) {
 
 export const hasMarks = (data, studentId) =>
   Object.entries(data.marks).some(([key, pair]) => key.startsWith(studentId + '/') && pair.some(value => value != null))
+
+export const leaveReasons = ['Nghỉ học', 'Chuyển trường']
+
+// leave = null: đi học lại, trở về lớp trước khi nghỉ.
+export function setStudentLeave(data, id, leave, today = new Date().toLocaleDateString('sv-SE')) {
+  const student = find(data.students, id)
+  if (!student) throw new Error('Không tìm thấy học sinh.')
+  if (leave && (!leave.date || leave.date > today)) throw new Error('Ngày nghỉ không được để trống hoặc sau hôm nay.')
+  const next = leave ? { left: { ...leave, classId: student.classId }, classId: '' } : { left: null, classId: student.left?.classId ?? '' }
+  return { ...data, students: data.students.map(row => row.id === id ? { ...row, ...next } : row),
+    accounts: leave ? data.accounts?.map(row => row.role === 'STUDENT' && row.profileId === id ? { ...row, locked: true } : row) : data.accounts }
+}
 
 export function transferStudent(data, studentId, classId) {
   const student = find(data.students, studentId)
@@ -237,6 +249,7 @@ export function assignRoster(data, classId, ids) {
   for (const id of selected) {
     const student = find(data.students, id)
     if (!student || student.classId) throw new Error('Danh sách đã thay đổi. Kiểm tra lại trước khi lưu.')
+    if (student.left) throw new Error(student.name + ' đã ' + student.left.reason.toLowerCase() + '.')
     if (!fitsLevel(student, find(data.classes, classId).level)) throw new Error('Khối của lớp không đúng với kết quả xét lên lớp của ' + student.name + '.')
   }
   return { ...data, students: data.students.map(student => selected.has(student.id) ? { ...student, classId, termClasses: undefined } : student) }

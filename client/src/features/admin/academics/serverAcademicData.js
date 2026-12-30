@@ -58,7 +58,8 @@ export function toAcademicData(dto) {
     classes: dto.classes.map(row => ({ id: classOf(row.id), name: row.name, level: row.level,
       homeroom: feId('teacher', row.homeroomTeacherId), active: row.active })),
     students: dto.students.map(row => ({ id: feId('student', row.id), name: row.name, gender: row.gender, birth: row.birth,
-      address: row.address, email: row.email, classId: studentClass(dto, row),
+      address: row.address, email: row.email, classId: row.left ? '' : studentClass(dto, row),
+      left: row.left ? { date: row.left.date, reason: row.left.reason, classId: classOf(row.left.classId) } : null,
       termClasses: termClasses(dto, row), previous: row.previous ?? null })),
     teachers: dto.teachers.map(row => ({ id: feId('teacher', row.id), name: row.name, email: row.email, active: row.active })),
     subjects: dto.subjects.map(row => ({ id: feId('subject', row.id), name: row.name, active: row.active,
@@ -145,6 +146,12 @@ export async function pushChanges(before, after, dto) {
     } else if (!same(previous, student, ['name', 'gender', 'birth', 'address', 'email'])) {
       const server = dto.students.find(row => feId('student', row.id) === student.id)
       await http.patch('/students/' + server.id, { ...profile, version: server.version })
+    }
+    if (previous && Boolean(previous.left) !== Boolean(student.left)) {
+      const server = dto.students.find(row => feId('student', row.id) === student.id)
+      await http.put('/students/' + server.id + '/leave', { version: server.version,
+        leave: student.left ? { date: student.left.date, reason: student.left.reason } : null })
+      continue
     }
     if ((previous?.classId ?? '') !== (student.classId ?? '')) {
       if (previous?.classId) {

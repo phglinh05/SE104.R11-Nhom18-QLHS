@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import navigation from '../../../styles/navigation.module.css'
 import { AcademicDocument, AcademicLedger, AcademicLink, AcademicToolbar, FieldFeedback, Heading, NoResults, PrintButton, SearchField, SelectField, SemesterOptions } from './academicUi.jsx'
-import { classIn, countedIn, currentRules, displayScore, find, gradeLevels, hasMarks, markKey, newId, normalize, semesterResult, subjectAverage, transferStudent, validateStudent } from './academicData.js'
+import { classIn, countedIn, currentRules, displayScore, find, gradeLevels, hasMarks, leaveReasons, markKey, newId, normalize, semesterResult, setStudentLeave, subjectAverage, transferStudent, validateStudent } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import shared from './Academics.module.css'
 import styles from './Students.module.css'
@@ -15,7 +15,7 @@ const blank = { name: '', birth: '', email: '', address: '', gender: 'Nữ' }
 const dateLabel = value => value.split('-').reverse().join('/')
 const compare = (a, b) => a.localeCompare(b, 'vi', { numeric: true })
 const pageSize = 8
-const views = [['', 'Tất cả học sinh'], ['assigned', 'Đã xếp lớp'], ['unassigned', 'Chưa xếp lớp']]
+const views = [['', 'Tất cả học sinh'], ['assigned', 'Đã xếp lớp'], ['unassigned', 'Chưa xếp lớp'], ['left', 'Đã nghỉ']]
 
 function Section({ title, children, sectionRef }) {
   return <section className={styles.section} ref={sectionRef}>
@@ -133,6 +133,35 @@ function TransferClass({ student, group, data, save }) {
   </div>
 }
 
+// Nghỉ học / chuyển trường: giữ hồ sơ và điểm, học kỳ đang học dở không xét kết quả, tài khoản bị khóa.
+function LeaveStatus({ student, data, save }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState(leaveReasons[0])
+  const [day, setDay] = useState(() => new Date().toLocaleDateString('sv-SE'))
+  const [message, setMessage] = useState('')
+  const apply = leave => { if (save(current => setStudentLeave(current, student.id, leave), setMessage)) { setOpen(false); setMessage('') } }
+  if (student.left) {
+    const className = find(data.classes, student.left.classId)?.name
+    return <div className={shared.actions}>
+      <span>{student.left.reason} từ ngày {dateLabel(student.left.date)}{className && ' · Lớp trước khi nghỉ: ' + className}</span>
+      <Popconfirm title={student.name + ' đi học lại?'} okText="Đi học lại" cancelText="Hủy"
+        description="Học sinh trở về lớp trước khi nghỉ. Tài khoản cần mở khóa lại ở trang Tài khoản." onConfirm={() => apply(null)}>
+        <Button>Đi học lại</Button>
+      </Popconfirm>
+    </div>
+  }
+  if (!open) return <div className={shared.actions}><span>Đang học</span><Button danger onClick={() => setOpen(true)}>Cho nghỉ học</Button></div>
+  return <div className={shared.actions}>
+    <SelectField label="Lý do" value={reason} onChange={event => setReason(event.target.value)}>{leaveReasons.map(item => <option key={item}>{item}</option>)}</SelectField>
+    <label className={shared.field}>Ngày nghỉ<Input type="date" value={day} onChange={event => setDay(event.target.value)} /></label>
+    <Popconfirm title={'Xác nhận ' + student.name + ' ' + reason.toLowerCase() + '?'} okText="Xác nhận" cancelText="Hủy"
+      description="Học kỳ đang học không xét kết quả và không tính vào sĩ số lớp. Hồ sơ, điểm và báo cáo đã lưu được giữ. Tài khoản bị khóa."
+      onConfirm={() => apply({ date: day, reason })}><Button danger type="primary">Lưu</Button></Popconfirm>
+    <Button onClick={() => { setOpen(false); setMessage('') }}>Hủy</Button>
+    {message && <span role="alert">{message}</span>}
+  </div>
+}
+
 function StudentRecord({ student, data, save, query }) {
   const [term, setTerm] = useState(query.get('semester') === '2' ? '2' : '1')
   const { state } = useLocation()
@@ -148,7 +177,7 @@ function StudentRecord({ student, data, save, query }) {
       <h1>{student.name}</h1>
       <dl className={styles.identity}>
         <div><dt>Mã học sinh</dt><dd className={styles.numeric}>{student.id}</dd></div>
-        <div><dt>Lớp hiện tại</dt><dd>{group?.name ?? 'Chưa xếp lớp'}</dd></div>
+        <div><dt>Lớp hiện tại</dt><dd>{group?.name ?? student.left?.reason ?? 'Chưa xếp lớp'}</dd></div>
       </dl>
       <div className={shared.actions}>
         <AcademicLink primary to="studentEdit" id={student.id}>Chỉnh sửa</AcademicLink>
@@ -166,14 +195,15 @@ function StudentRecord({ student, data, save, query }) {
       <Section title="Thông tin lớp">
         {group ? <><AcademicLink to="classDetail" id={group.id}>Lớp {group.name} · Khối {group.level}</AcademicLink>
           <TransferClass student={student} group={group} data={data} save={save} /></> :
-          <div className={shared.actions}><span>Chưa xếp lớp</span><AcademicLink to="classAssign" query={{ studentId: student.id }}>Xếp lớp học sinh</AcademicLink></div>}
+          !student.left && <div className={shared.actions}><span>Chưa xếp lớp</span><AcademicLink to="classAssign" query={{ studentId: student.id }}>Xếp lớp học sinh</AcademicLink></div>}
+        <LeaveStatus student={student} data={data} save={save} />
       </Section>
       <Section title="Kết quả học tập" sectionRef={resultsRef}>
         <div className={styles.resultsToolbar}>
           <SelectField label="Học kỳ" value={term} onChange={event => setTerm(event.target.value)}>
             <SemesterOptions />
           </SelectField>
-          <span className={styles.numeric}>TBHK <strong>{displayScore(result.average)}</strong></span>
+          <span className={styles.numeric}>TBHK <strong>{student.left && !classIn(student, term) ? student.left.reason : displayScore(result.average)}</strong></span>
         </div>
         <AcademicLedger pagination={false} rowKey="id" dataSource={data.subjects.filter(subject => countedIn(subject, term) || data.marks[markKey(student.id, subject.id, term)])} columns={[
           { title: 'Môn học', dataIndex: 'name' },
@@ -188,7 +218,7 @@ function StudentRecord({ student, data, save, query }) {
       <AcademicDocument title="Hồ sơ học sinh" meta={student.id + ' · ' + student.name}>
         <PersonalDetails student={student} />
         <ContactDetails student={student} />
-        <p>Lớp hiện tại · {group?.name ?? 'Chưa xếp lớp'}</p>
+        <p>Lớp hiện tại · {group?.name ?? student.left?.reason ?? 'Chưa xếp lớp'}</p>
       </AcademicDocument>
     </div>
   </div>
@@ -207,14 +237,14 @@ function StudentRegister({ data, query }) {
     const group = find(data.classes, row.classId)
     return normalize([row.name, row.id, group?.name, row.classId].join(' ')).includes(needle) &&
       (!level || group?.level === level) && (!classId || row.classId === classId) &&
-      (!status || (status === 'unassigned' ? !row.classId : Boolean(row.classId)))
+      (!status || (status === 'left' ? row.left : status === 'unassigned' ? !row.classId && !row.left : row.classId))
   })
-  const average = term => (_, row) => classIn(row, term) ? displayScore(semesterResult(data, row.id, term).average, 'Chưa đủ điểm') : '—'
+  const average = term => (_, row) => classIn(row, term) ? displayScore(semesterResult(data, row.id, term).average, 'Chưa đủ điểm') : row.left?.reason ?? '—'
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)))
   function changeView(value) {
     setStatus(value)
     setPage(1)
-    if (value === 'unassigned') {
+    if (value === 'unassigned' || value === 'left') {
       setLevel('')
       setClassId('')
     }
@@ -252,7 +282,7 @@ function StudentRegister({ data, query }) {
             render: (_, row) => <AcademicLink to="studentDetail" id={row.id}>{row.name}</AcademicLink> },
           { title: 'Giới tính', width: 85, dataIndex: 'gender' },
           { title: 'Ngày sinh', width: 116, className: styles.numeric, sorter: (a, b) => compare(a.birth, b.birth), render: (_, row) => dateLabel(row.birth) },
-          { title: 'Lớp', width: 120, sorter: (a, b) => compare(a.classId, b.classId), render: (_, row) => find(data.classes, row.classId)?.name ?? 'Chưa xếp lớp' },
+          { title: 'Lớp', width: 120, sorter: (a, b) => compare(a.classId, b.classId), render: (_, row) => find(data.classes, row.classId)?.name ?? row.left?.reason ?? 'Chưa xếp lớp' },
           { title: 'TB học kỳ I', width: 110, align: 'right', render: average('1') },
           { title: 'TB học kỳ II', width: 110, align: 'right', render: average('2') },
           { title: 'Thao tác', width: 100, align: 'right', render: (_, row) => <AcademicLink to="studentEdit" id={row.id}>Chỉnh sửa</AcademicLink> },

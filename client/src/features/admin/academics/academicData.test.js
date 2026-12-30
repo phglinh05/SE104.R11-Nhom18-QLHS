@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { assignRoster, assignTeacher, boardStatus, markKey, reportDraft, rules, saveGradeboard, saveSubject, seed, semesterResult, slotKey, studentIssue, subjectAverage } from './academicData.js'
 import { dashboardData } from '../dashboard/adminDashboardData.js'
-import { classIn, currentRules, removeClass, removeSubject, saveClassDefinition, transferStudent, saveRegulations, validateStudent } from './academicData.js'
+import { classIn, currentRules, removeClass, removeSubject, saveClassDefinition, setStudentLeave, transferStudent, saveRegulations, validateStudent } from './academicData.js'
 import { accountIdentity, accountsOf, canManageSystem, saveAccount, setAccountLocked } from './accountData.js'
 
 test('saved regulations drive admissions and capacity without removing students', () => {
@@ -192,4 +192,17 @@ test('học sinh có kết quả năm trước chỉ xếp được vào khối 
   assert.throws(() => assignRoster(data, '10A1', [row.id]), /kết quả xét lên lớp/)
   assert.equal(assignRoster(data, '11A1', [row.id]).students[0].classId, '11A1')
   assert.equal(dashboardData({ ...data, students: [{ ...row, previous: { outcome: 'completed', nextLevel: null } }] }, 1).unassigned, 0)
+})
+
+test('nghỉ học giữ điểm, rời lớp, khóa tài khoản và trở lại lớp cũ khi đi học lại', () => {
+  const data = { ...seed, accounts: [{ id: 'S', role: 'STUDENT', profileId: 'HS001', locked: false }] }
+  const leave = { date: '2026-12-01', reason: 'Nghỉ học' }
+  assert.throws(() => setStudentLeave(data, 'HS001', leave, '2026-11-30'), /sau hôm nay/)
+  const left = setStudentLeave(data, 'HS001', leave, '2026-12-30')
+  assert.equal(left.students[0].classId, '')
+  assert.equal(left.marks, data.marks)
+  assert.equal(left.accounts[0].locked, true)
+  assert.equal(dashboardData(left, 1).unassigned, dashboardData(data, 1).unassigned)
+  assert.throws(() => assignRoster(left, '10A1', ['HS001']), /nghỉ học/)
+  assert.equal(setStudentLeave(left, 'HS001', null).students[0].classId, '10A1')
 })
