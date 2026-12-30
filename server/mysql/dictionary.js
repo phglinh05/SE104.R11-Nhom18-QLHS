@@ -50,9 +50,13 @@ try {
     FROM information_schema.KEY_COLUMN_USAGE k
     JOIN information_schema.TABLE_CONSTRAINTS b USING (CONSTRAINT_SCHEMA,TABLE_NAME,CONSTRAINT_NAME)
     WHERE k.TABLE_SCHEMA=DATABASE() ORDER BY k.TABLE_NAME,k.CONSTRAINT_NAME,k.ORDINAL_POSITION`)
-  const [checks] = await pool.query(`SELECT b.TABLE_NAME t,CONVERT(BINARY CONVERT(c.CHECK_CLAUSE USING latin1) USING utf8mb4) clause FROM information_schema.TABLE_CONSTRAINTS b
+  const [checks] = await pool.query(`SELECT b.TABLE_NAME t,c.CHECK_CLAUSE clause FROM information_schema.TABLE_CONSTRAINTS b
     JOIN information_schema.CHECK_CONSTRAINTS c USING (CONSTRAINT_SCHEMA,CONSTRAINT_NAME)
     WHERE b.TABLE_SCHEMA=DATABASE() AND b.CONSTRAINT_TYPE='CHECK' ORDER BY b.TABLE_NAME,b.CONSTRAINT_NAME`)
+  // MySQL trả chữ có dấu trong CHECK dưới dạng từng byte.
+  for (const check of checks) {
+    if (!/[^\u0000-\u00ff]/u.test(check.clause)) check.clause = Buffer.from(check.clause, 'latin1').toString('utf8')
+  }
   const [indexes] = await pool.query(`SELECT TABLE_NAME t,INDEX_NAME n,COLUMN_NAME c,NON_UNIQUE u FROM information_schema.STATISTICS
     WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX`)
   const tables = [...new Set(columns.map(row => row.t))]

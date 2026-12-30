@@ -415,7 +415,7 @@ erDiagram
 | NgayNghi | Ngày nghỉ học hoặc chuyển trường, NULL là đang học | date | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
 | LyDoNghi | Nghỉ học hoặc Chuyển trường | varchar(20) · utf8mb4_vi_0900_ai_ci | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
 
-- CHECK `(((NgayNghi is null) and (LyDoNghi is null)) or ((NgayNghi is not null) and (LyDoNghi is not null) and (LyDoNghi in (_utf8mb4\'Nghá» há»c\',_utf8mb4\'Chuyá»n trÆ°á»ng\'))))`
+- CHECK `(((NgayNghi is null) and (LyDoNghi is null)) or ((NgayNghi is not null) and (LyDoNghi is not null) and (LyDoNghi in (_utf8mb4\'Nghỉ học\',_utf8mb4\'Chuyển trường\'))))`
 - INDEX `ix_hocsinh_ten (HoTen, MaHocSinh)`
 - UNIQUE/PK `PRIMARY (MaHocSinh)`
 

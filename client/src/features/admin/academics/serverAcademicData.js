@@ -137,6 +137,7 @@ export async function pushChanges(before, after, dto) {
   }
 
   const roster = new Map()
+  const leaving = new Set()
   for (const student of after.students) {
     const previous = before.students.find(row => row.id === student.id)
     const profile = { name: student.name, gender: student.gender, birth: student.birth, address: student.address, email: student.email }
@@ -151,6 +152,7 @@ export async function pushChanges(before, after, dto) {
       const server = dto.students.find(row => feId('student', row.id) === student.id)
       await http.put('/students/' + server.id + '/leave', { version: server.version,
         leave: student.left ? { date: student.left.date, reason: student.left.reason } : null })
+      if (student.left) leaving.add(student.id)
       continue
     }
     if ((previous?.classId ?? '') !== (student.classId ?? '')) {
@@ -228,7 +230,8 @@ export async function pushChanges(before, after, dto) {
     } else if (previous.role !== account.role || previous.profileId !== account.profileId) {
       throw new Error('Không đổi được vai trò hoặc hồ sơ liên kết của tài khoản đã tạo. Hãy tạo tài khoản mới.')
     }
-    if (previous.locked !== account.locked) await http.put('/accounts/' + server.id + '/status', { locked: account.locked, version })
+    // Tài khoản của học sinh vừa cho nghỉ đã được máy chủ khóa cùng lúc.
+    if (previous.locked !== account.locked && !leaving.has(account.profileId)) await http.put('/accounts/' + server.id + '/status', { locked: account.locked, version })
   }
 
   for (const report of after.reports) {
