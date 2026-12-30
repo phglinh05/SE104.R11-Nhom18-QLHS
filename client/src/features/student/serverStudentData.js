@@ -20,6 +20,7 @@ export function toStudentView(dto, semester) {
     group: group && { id: feId('class', group.id), name: group.name, level: group.level, size: group.size,
       homeroom: group.homeroom ?? undefined },
     account: dto.account && { ...dto.account, role: 'STUDENT', locked: false },
+    closed: Boolean(dto.results?.term?.closed),
     results,
     counts: { pass: counts.passed, fail: counts.failed, missing: counts.missing },
     teaching: (group?.teachers ?? []).map(row => ({ id: feId('subject', row.subjectId), subject: row.subject, teacher: row.teacher })),

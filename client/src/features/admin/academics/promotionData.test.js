@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { classesFor, suggestPlacements } from './promotionData.js'
+import { awaitingGraduation, classesFor, missingIn, outcomeText, suggestPlacements } from './promotionData.js'
 
 const student = (id, className, nextLevel, nextClassId = null) => ({ id, className, level: className.slice(0, 2), nextLevel, nextClassId })
 
@@ -12,4 +12,15 @@ test('gợi ý lớp năm sau theo kết quả xét và chỗ trống', () => {
   assert.deepEqual(suggestPlacements(view), { 1: 2, 2: 3, 3: 3, 4: 1 })
   assert.deepEqual(suggestPlacements(view, { 7: 2 }), { 7: 2, 1: 3, 2: 3, 4: 1 })
   assert.deepEqual(classesFor(view, view.students[4]), [])
+})
+
+test('nhãn kết quả, số lần ở lại và danh sách chờ tốt nghiệp', () => {
+  assert.equal(outcomeText({ outcome: 'retained', repeats: 0 }), 'Ở lại lớp')
+  assert.equal(outcomeText({ outcome: 'retained', repeats: 1 }), 'Ở lại lớp (lần 2)')
+  assert.equal(outcomeText({ outcome: 'promoted', repeats: 1 }), 'Được lên lớp')
+  assert.equal(outcomeText({ outcome: 'completed', graduated: '2027-06-10' }), 'Đã tốt nghiệp')
+  const students = [{ id: 1, outcome: 'completed', graduated: null, terms: [{ number: 1, status: 'passed' }] },
+    { id: 2, outcome: 'completed', graduated: '2027-06-10', terms: [] }, { id: 3, outcome: 'pending', terms: [{ number: 1, status: 'missing' }] }]
+  assert.deepEqual(awaitingGraduation(students).map(row => row.id), [1])
+  assert.deepEqual([missingIn(students, 1), missingIn(students, 2)], [1, 0])
 })

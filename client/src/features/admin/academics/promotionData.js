@@ -1,5 +1,18 @@
 export const outcomeLabels = { promoted: 'Được lên lớp', retained: 'Ở lại lớp', completed: 'Hoàn thành lớp 12', pending: 'Chưa xét' }
 
+// Kết quả kèm số lần ở lại lớp (từ lần thứ 2) để Admin cân nhắc.
+export function outcomeText(student) {
+  if (student.graduated) return 'Đã tốt nghiệp'
+  const times = (student.repeats ?? 0) + 1
+  return outcomeLabels[student.outcome] + (student.outcome === 'retained' && times > 1 ? ' (lần ' + times + ')' : '')
+}
+
+export const awaitingGraduation = students => students.filter(row => row.outcome === 'completed' && !row.graduated)
+
+// Số học sinh chưa đủ điểm trong một học kỳ, để cảnh báo trước khi chốt.
+export const missingIn = (students, number) =>
+  students.filter(row => row.terms.some(term => term.number === number && term.status === 'missing')).length
+
 // Các lớp năm sau mà học sinh được xếp: đúng khối theo kết quả xét.
 export const classesFor = (view, student) => view.classes.filter(group => group.level === student.nextLevel)
 

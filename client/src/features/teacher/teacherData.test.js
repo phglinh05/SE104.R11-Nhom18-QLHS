@@ -53,3 +53,19 @@ test('report export limits rows and regulations do not change saved snapshots', 
   assert.equal(reportDraft(data, { type: 'subject', term: '1', subjectId: 'MH01' }).thresholds.subjectPass, 10)
   assert.equal(data.reports[0].thresholds.subjectPass, 5)
 })
+
+test('quyền bổ sung mở đúng bảng điểm, không biến giáo viên thành chủ nhiệm', () => {
+  const math = { classId: '10A2', subjectId: 'MH01' }
+  const editing = { ...one, permissions: [{ id: 1, ...math, type: 'editGrades' }] }
+  const slotOf = (data, key) => teacherScope(data, teacher, '1').slots.find(row => row.key === key)
+  assert.deepEqual([slotOf(editing, '10A2/MH01/1').writable, slotOf(editing, '10A2/MH01/1').granted], [true, true])
+  const member = seed.students.find(row => row.classId === '10A2')
+  const batch = { ...math, term: '1', draft: { [member.id]: ['6', '7'] } }
+  assert.deepEqual(saveTeacherGrades(editing, teacher, batch).marks[markKey(member.id, 'MH01', '1')], [6, 7])
+  const viewing = { ...one, permissions: [{ id: 1, ...math, type: 'viewGrades' }] }
+  assert.equal(slotOf(viewing, '10A2/MH01/1').writable, false)
+  assert.throws(() => saveTeacherGrades(viewing, teacher, batch), /Phân công/)
+  const scope = teacherScope({ ...one, permissions: [{ id: 1, classId: '10A2', subjectId: '', type: 'viewClass' }] }, teacher, '1')
+  assert.deepEqual([scope.homerooms.length, scope.fullClasses.map(row => row.id)], [0, ['10A2']])
+  assert.ok(scope.slots.filter(row => row.group.id === '10A2').every(row => !row.writable && row.granted))
+})

@@ -1,6 +1,6 @@
 # Từ điển dữ liệu Phase 12.2
 
-Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 005. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
+Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 007. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
 
 [Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)
 
@@ -34,6 +34,10 @@ erDiagram
     HOCKY ||--o{ PHANCONGGIANGDAY : PHANCONGGIANGDAY_ibfk_2
     MONHOCKY ||--o{ PHANCONGGIANGDAY : PHANCONGGIANGDAY_ibfk_3
     GIAOVIEN o|--o{ PHANCONGGIANGDAY : PHANCONGGIANGDAY_ibfk_4
+    GIAOVIEN ||--o{ QUYENGIAOVIEN : QUYENGIAOVIEN_ibfk_1
+    LOP ||--o{ QUYENGIAOVIEN : QUYENGIAOVIEN_ibfk_2
+    HOCKY ||--o{ QUYENGIAOVIEN : QUYENGIAOVIEN_ibfk_3
+    MONHOCKY o|--o{ QUYENGIAOVIEN : QUYENGIAOVIEN_ibfk_4
     HOCSINH o|--o| TAIKHOAN : TAIKHOAN_ibfk_1
     GIAOVIEN o|--o| TAIKHOAN : TAIKHOAN_ibfk_2
     HOCSINH ||--o{ XEPLOP : XEPLOP_ibfk_1
@@ -128,6 +132,7 @@ erDiagram
         decimal NguongMonKhiChot
         decimal NguongKyKhiChot
         int PhienBanThamSoKhiChot
+        date NgayChot
     }
     HOCSINH {
         int MaHocSinh PK
@@ -139,6 +144,8 @@ erDiagram
         int PhienBan
         date NgayNghi
         varchar LyDoNghi
+        varchar GhiChuNghi
+        date NgayTotNghiep
     }
     KHOI {
         int MaKhoi PK
@@ -193,6 +200,16 @@ erDiagram
         int MaNamHoc FK
         int MaGiaoVien FK
         int PhienBan
+    }
+    QUYENGIAOVIEN {
+        int MaQuyen PK
+        int MaGiaoVien FK, UK
+        int MaLop FK, UK
+        int MaHocKy FK, UK
+        int MaNamHoc FK
+        int MaMonHoc FK
+        varchar LoaiQuyen
+        int KhoaMon UK
     }
     SCHEMA_MIGRATIONS {
         varchar version PK
@@ -394,7 +411,9 @@ erDiagram
 | NguongMonKhiChot | Ngưỡng môn tại lúc đóng kỳ | decimal(4,2) | YES | — | CHECK bên dưới | 5.00 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
 | NguongKyKhiChot | Ngưỡng kỳ tại lúc đóng kỳ | decimal(4,2) | YES | — | CHECK bên dưới | 5.00 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
 | PhienBanThamSoKhiChot | Phiên bản cấu hình tại lúc đóng kỳ | int unsigned | YES | — | CHECK bên dưới | 1 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
+| NgayChot | Ngày chốt học kỳ, NULL là đang mở | date | YES | — | CHECK bên dưới | NULL | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
 
+- CHECK `((DaChot = 1) or (NgayChot is null))`
 - CHECK `((SoKy in (1,2)) and (NgayBatDau < NgayKetThuc))`
 - CHECK `(((DaChot = 0) and (NguongMonKhiChot is null) and (NguongKyKhiChot is null) and (PhienBanThamSoKhiChot is null)) or ((DaChot = 1) and (NguongMonKhiChot is not null) and (NguongKyKhiChot is not null) and (NguongMonKhiChot between 0 and 10) and (NguongKyKhiChot between 0 and 10) and (PhienBanThamSoKhiChot > 0) and (PhienBanThamSoKhiChot is not null)))`
 - UNIQUE/PK `MaHocKy (MaHocKy, MaNamHoc)`
@@ -412,10 +431,13 @@ erDiagram
 | DiaChi | Địa chỉ hồ sơ | varchar(150) · utf8mb4_vi_0900_ai_ci | NO | — | — | Địa chỉ fixture | Giữ định danh đã tham chiếu · Hạn chế |
 | Email | Địa chỉ email hồ sơ hoặc projection liên kết | varchar(254) · utf8mb4_vi_0900_ai_ci | NO | — | — | fixture@example.test | Giữ định danh đã tham chiếu · Hạn chế |
 | PhienBan | Phiên bản chống ghi đè | int unsigned | NO | 1 | — | 1 | Giữ định danh đã tham chiếu · Nội bộ |
-| NgayNghi | Ngày nghỉ học hoặc chuyển trường, NULL là đang học | date | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
-| LyDoNghi | Nghỉ học hoặc Chuyển trường | varchar(20) · utf8mb4_vi_0900_ai_ci | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
+| NgayNghi | Ngày nghỉ học, chuyển trường hoặc thôi học, NULL là đang học | date | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
+| LyDoNghi | Nghỉ học, Chuyển trường hoặc Buộc thôi học | varchar(20) · utf8mb4_vi_0900_ai_ci | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
+| GhiChuNghi | Trường chuyển đến, số quyết định hoặc ghi chú khi nghỉ | varchar(200) · utf8mb4_vi_0900_ai_ci | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
+| NgayTotNghiep | Ngày xác nhận tốt nghiệp, NULL là chưa | date | YES | — | CHECK bên dưới | NULL | Giữ định danh đã tham chiếu · Nội bộ |
 
-- CHECK `(((NgayNghi is null) and (LyDoNghi is null)) or ((NgayNghi is not null) and (LyDoNghi is not null) and (LyDoNghi in (_utf8mb4\'Nghỉ học\',_utf8mb4\'Chuyển trường\'))))`
+- CHECK `(((NgayNghi is null) and (LyDoNghi is null) and (GhiChuNghi is null)) or ((NgayNghi is not null) and (LyDoNghi is not null) and (LyDoNghi in (_utf8mb4\'Nghỉ học\',_utf8mb4\'Chuyển trường\',_utf8mb4\'Buộc thôi học\'))))`
+- CHECK `((NgayTotNghiep is null) or (NgayNghi is null))`
 - INDEX `ix_hocsinh_ten (HoTen, MaHocSinh)`
 - UNIQUE/PK `PRIMARY (MaHocSinh)`
 
@@ -533,6 +555,26 @@ erDiagram
 - INDEX `MaHocKy_2 (MaHocKy, MaMonHoc)`
 - INDEX `MaLop (MaLop, MaNamHoc)`
 - UNIQUE/PK `PRIMARY (MaLop, MaHocKy, MaMonHoc)`
+
+## QUYENGIAOVIEN
+
+| Cột | Ý nghĩa | SQL | NULL | Mặc định / dẫn xuất | Khóa và kiểm tra | Ví dụ | Lịch sử và độ nhạy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MaQuyen | Định danh quyền bổ sung của giáo viên | int unsigned | NO | auto_increment | PRIMARY KEY PRIMARY | 3 | Giữ định danh đã tham chiếu · Nội bộ |
+| MaGiaoVien | Định danh hồ sơ giáo viên | int unsigned | NO | — | FOREIGN KEY QUYENGIAOVIEN_ibfk_1 → GIAOVIEN.MaGiaoVien / UNIQUE uq_quyen_pham_vi | 4 | Giữ định danh đã tham chiếu · Hạn chế |
+| MaLop | Định danh lớp trong năm | int unsigned | NO | — | FOREIGN KEY QUYENGIAOVIEN_ibfk_2 → LOP.MaLop / UNIQUE uq_quyen_pham_vi | 42 | Giữ định danh đã tham chiếu · Nội bộ |
+| MaHocKy | Định danh kỳ thuộc một năm | int unsigned | NO | — | FOREIGN KEY QUYENGIAOVIEN_ibfk_3 → HOCKY.MaHocKy / FOREIGN KEY QUYENGIAOVIEN_ibfk_4 → MONHOCKY.MaHocKy / UNIQUE uq_quyen_pham_vi | 2 | Giữ định danh đã tham chiếu · Nội bộ |
+| MaNamHoc | Khóa định danh năm học | int unsigned | NO | — | FOREIGN KEY QUYENGIAOVIEN_ibfk_2 → LOP.MaNamHoc / FOREIGN KEY QUYENGIAOVIEN_ibfk_3 → HOCKY.MaNamHoc | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| MaMonHoc | Định danh môn ổn định | int unsigned | YES | — | FOREIGN KEY QUYENGIAOVIEN_ibfk_4 → MONHOCKY.MaMonHoc / CHECK bên dưới | 5 | Giữ định danh đã tham chiếu · Nội bộ |
+| LoaiQuyen | XEM_LOP xem cả lớp, XEM_DIEM xem điểm một môn, NHAP_DIEM nhập và sửa điểm một môn | varchar(9) · utf8mb4_0900_as_cs | NO | — | CHECK bên dưới | NHAP_DIEM | Giữ định danh đã tham chiếu · Nội bộ |
+| KhoaMon | Mã môn hoặc 0 khi quyền áp dụng cả lớp, tự sinh để chống trùng | int unsigned | YES | coalesce(`MaMonHoc`,0) | UNIQUE uq_quyen_pham_vi | 5 | Giữ định danh đã tham chiếu · Nội bộ |
+
+- CHECK `(((LoaiQuyen = _utf8mb4\'XEM_LOP\') and (MaMonHoc is null)) or ((LoaiQuyen in (_utf8mb4\'XEM_DIEM\',_utf8mb4\'NHAP_DIEM\')) and (MaMonHoc is not null)))`
+- INDEX `MaHocKy (MaHocKy, MaNamHoc)`
+- INDEX `MaHocKy_2 (MaHocKy, MaMonHoc)`
+- INDEX `MaLop (MaLop, MaNamHoc)`
+- UNIQUE/PK `PRIMARY (MaQuyen)`
+- UNIQUE/PK `uq_quyen_pham_vi (MaGiaoVien, MaHocKy, MaLop, KhoaMon)`
 
 ## SCHEMA_MIGRATIONS
 

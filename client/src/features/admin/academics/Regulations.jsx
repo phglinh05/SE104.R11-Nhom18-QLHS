@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Input } from 'antd'
 import { AcademicLink, Heading, SelectField } from './academicUi.jsx'
 import { classesOver, currentRules, find, gradeLevels, newId, regulationErrors, saveClassDefinition, saveRegulations, semesters } from './academicData.js'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './SystemAdministration.module.css'
 import shared from './Academics.module.css'
@@ -18,6 +19,7 @@ export function Regulations({ data, save }) {
   const [review, setReview] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [classDraft, setClassDraft] = useState(null)
+  const [submit, saving] = useSaving(save)
   const values = Object.fromEntries(Object.keys(labels).map(key => [key, draft[key] === '' ? NaN : Number(draft[key] ?? policy[key])]))
   const changed = Object.keys(labels).filter(key => values[key] !== policy[key])
   const errors = regulationErrors(values)
@@ -63,10 +65,10 @@ export function Regulations({ data, save }) {
             if (event.target.value) beginClass(event.target.value)
           }}><option value="">Chọn lớp</option>{data.classes.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}</SelectField>
         </div>
-        {classDraft && <form className={styles.fields} onSubmit={event => {
+        {classDraft && <form className={styles.fields} onSubmit={async event => {
           event.preventDefault()
           const id = classDraft.id || newId('LOP')
-          if (save(current => saveClassDefinition(current, { ...classDraft, id }))) {
+          if (await submit(current => saveClassDefinition(current, { ...classDraft, id }))) {
             setClassDraft(null)
             setFeedback('Đã lưu thông tin lớp.')
           }
@@ -76,7 +78,7 @@ export function Regulations({ data, save }) {
           <SelectField label="Khối" value={classDraft.level} onChange={event => setClassDraft({ ...classDraft, level: event.target.value })}>
             {gradeLevels.map(level => <option key={level}>{level}</option>)}
           </SelectField>
-          <div className={shared.actions}><Button htmlType="submit" disabled={!classDirty}>Lưu thông tin lớp</Button>
+          <div className={shared.actions}><Button htmlType="submit" loading={saving} disabled={!classDirty}>Lưu thông tin lớp</Button>
             <Button onClick={() => setClassDraft(null)}>Hủy</Button></div>
         </form>}
       </Section>
@@ -89,12 +91,13 @@ export function Regulations({ data, save }) {
         <div className={styles.fields}>{field('subjectPass')}{field('semesterPass')}</div>
         <p>TB môn = (Điểm 15 phút + 2 × Điểm 1 tiết) / 3.</p>
         <p>TB học kỳ là trung bình cộng TB môn của các môn áp dụng khi đã đủ điểm.</p>
+        <p>TB được làm tròn 2 chữ số thập phân, xét đạt theo số đã làm tròn. Học kỳ đã chốt giữ điểm đạt tại lúc chốt.</p>
       </Section>
       {review && <Section title="Xác nhận thay đổi">
         <ul>{changed.map(key => <li key={key}>{labels[key]}: {policy[key]} → {values[key]}</li>)}</ul>
-        <p>Quy định mới áp dụng cho tiếp nhận, xếp lớp và tính kết quả hiện hành. Báo cáo đã lưu giữ số liệu tại thời điểm lập.</p>
-        <Button type="primary" onClick={() => {
-          if (save(current => saveRegulations(current, values))) { setDraft({}); setReview(false); setFeedback('Đã lưu quy định.') }
+        <p>Quy định mới áp dụng cho tiếp nhận, xếp lớp và tính kết quả các học kỳ chưa chốt. Báo cáo đã lưu giữ số liệu tại thời điểm lập.</p>
+        <Button type="primary" loading={saving} onClick={async () => {
+          if (await submit(current => saveRegulations(current, values))) { setDraft({}); setReview(false); setFeedback('Đã lưu quy định.') }
         }}>Xác nhận lưu</Button>
       </Section>}
       <div className={styles.footer}>

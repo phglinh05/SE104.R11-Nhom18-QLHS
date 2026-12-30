@@ -1,8 +1,9 @@
 import { conflict, requireTransaction } from './transaction.js'
 
-const studentColumns = 'h.MaHocSinh, h.HoTen, h.GioiTinh, h.NgaySinh, h.DiaChi, h.Email, h.PhienBan, h.NgayNghi, h.LyDoNghi'
+const studentColumns = 'h.MaHocSinh, h.HoTen, h.GioiTinh, h.NgaySinh, h.DiaChi, h.Email, h.PhienBan, h.NgayNghi, h.LyDoNghi, h.GhiChuNghi, h.NgayTotNghiep'
 // Học sinh nghỉ trước hoặc trong học kỳ thì không còn trong danh sách lớp của kỳ đó; kỳ đã học xong vẫn giữ.
-export const stillStudying = '(h.NgayNghi IS NULL OR h.NgayNghi>k.NgayKetThuc)'
+// Kỳ chốt sớm thì danh sách giữ theo ngày chốt.
+export const stillStudying = '(h.NgayNghi IS NULL OR h.NgayNghi>LEAST(k.NgayKetThuc,COALESCE(k.NgayChot,k.NgayKetThuc)))'
 const limits = (limit = 25, offset = 0) => {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
     throw new RangeError('Invalid pagination')
@@ -113,12 +114,14 @@ export function academicRepository(db) {
         UNION
         SELECT MaLop FROM PHANCONGCHUNHIEM WHERE MaGiaoVien=? AND MaNamHoc=
           (SELECT MaNamHoc FROM HOCKY WHERE MaHocKy=?)
+        UNION
+        SELECT MaLop FROM QUYENGIAOVIEN WHERE MaGiaoVien=? AND MaHocKy=?
         ) assignments JOIN XEPLOP e ON e.MaLop=assignments.MaLop AND e.MaHocKy=?
         JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh
         JOIN HOCKY k ON k.MaHocKy=e.MaHocKy WHERE ${stillStudying} AND h.HoTen LIKE ? ESCAPE '!'
         AND (? IS NULL OR h.MaHocSinh=?) AND (? IS NULL OR e.MaLop=?)
         ORDER BY e.MaLop,h.MaHocSinh LIMIT ? OFFSET ?`,
-      [teacherId, termId, teacherId, termId, termId, escaped + '%', studentId, studentId, classId, classId, ...limits(limit, offset)])
+      [teacherId, termId, teacherId, termId, teacherId, termId, termId, escaped + '%', studentId, studentId, classId, classId, ...limits(limit, offset)])
       return rows
     },
     async gradebook(classId, termId, subjectId) {
@@ -161,7 +164,7 @@ export function academicRepository(db) {
     },
     async lockStudent(id) {
       requireTransaction(db)
-      return first('SELECT MaHocSinh,NgayNghi,PhienBan FROM HOCSINH WHERE MaHocSinh=? FOR UPDATE', [id])
+      return first('SELECT MaHocSinh,NgayNghi,NgayTotNghiep,PhienBan FROM HOCSINH WHERE MaHocSinh=? FOR UPDATE', [id])
     },
     async addEnrollment({ studentId, termId, yearId, classId }) {
       requireTransaction(db)

@@ -1,16 +1,17 @@
-import { boardStatus, classIn, countedIn, currentRules, gradeLevels, markKey, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
+import { boardStatus, classIn, countedIn, currentRules, gradeLevels, hasFinished, isClosedTerm, markKey, reaches, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
 
 export const semesters = [1, 2]
 export const grades = gradeLevels.map(Number)
 
 export function dashboardData(data, semester, grade = 'all') {
-  const { subjectPass } = currentRules(data)
   const term = String(semester)
+  const { subjectPass } = currentRules(data, term)
+  const closed = isClosedTerm(data, term)
   const groups = data.classes.filter(group => grade === 'all' || group.level === String(grade))
   const groupIds = new Set(groups.map(group => group.id))
   // Học sinh đã hoàn thành lớp 12 ở năm trước không còn thuộc năm học đang xem.
   // Học sinh đã nghỉ chỉ còn được tính ở những học kỳ đã học xong.
-  const everyone = data.students.filter(row => row.left ? classIn(row, term) : row.classId || row.previous?.outcome !== 'completed')
+  const everyone = data.students.filter(row => row.left ? classIn(row, term) : !hasFinished(row))
   const students = grade === 'all' ? everyone : everyone.filter(row => groupIds.has(classIn(row, term)))
   const subjects = data.subjects.filter(subject => countedIn(subject, term))
   const unassigned = students.filter(row => !row.classId && !row.left).length
@@ -25,7 +26,7 @@ export function dashboardData(data, semester, grade = 'all') {
       const averages = marks.map(subjectAverage)
       const status = boardStatus(marks)
       stats[status]++
-      for (const average of averages) stats[average === null ? 'missing' : average >= subjectPass ? 'pass' : 'fail']++
+      for (const average of averages) stats[average === null ? 'missing' : reaches(average, subjectPass) ? 'pass' : 'fail']++
     }
     return { ...subject, ...stats }
   })
@@ -44,8 +45,9 @@ export function dashboardData(data, semester, grade = 'all') {
     })),
     pending: {
       homeroom: groups.filter(group => !group.homeroom).length,
-      teaching,
-      grades: subjectResults.reduce((sum, subject) => sum + subject.partial + subject.empty, 0),
+      // Học kỳ đã chốt không còn việc phải làm
+      teaching: closed ? 0 : teaching,
+      grades: closed ? 0 : subjectResults.reduce((sum, subject) => sum + subject.partial + subject.empty, 0),
     },
     subjectResults,
     term: termResults,

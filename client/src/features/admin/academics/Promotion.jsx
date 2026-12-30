@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Input, Popconfirm } from 'antd'
 import { apiMessage, http } from '../../../api/http.js'
 import { AcademicLedger, AcademicLink, AcademicToolbar, Heading, SelectField } from './academicUi.jsx'
 import { displayScore } from './academicData.js'
-import { classesFor, defaultYearDates, outcomeLabels, suggestPlacements } from './promotionData.js'
+import { awaitingGraduation, classesFor, defaultYearDates, missingIn, outcomeLabels, outcomeText, suggestPlacements } from './promotionData.js'
 import { feId } from './serverAcademicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
@@ -30,6 +30,32 @@ function NewYear({ startYear, busy, onCreate }) {
         <Button type="primary" disabled={!ordered} loading={busy}>Tạo năm học</Button>
       </Popconfirm>
     </div>
+  </section>
+}
+
+// Chốt học kỳ: khóa điểm và giữ điểm đạt đang áp dụng. Chốt lần lượt học kỳ I rồi học kỳ II, mở lại theo thứ tự ngược.
+function TermClosing({ view, busy, onSend }) {
+  const name = number => 'học kỳ ' + (number === 1 ? 'I' : 'II')
+  return <section className={styles.dataSurface} aria-label="Chốt học kỳ">
+    <AcademicToolbar><h2>Chốt học kỳ</h2></AcademicToolbar>
+    <AcademicLedger rowKey="id" pagination={false} dataSource={view.terms} columns={[
+      { title: 'Học kỳ', width: 120, className: styles.recordName, render: (_, term) => 'Học kỳ ' + (term.number === 1 ? 'I' : 'II') },
+      { title: 'Trạng thái', render: (_, term) => term.closed ? 'Đã chốt, chỉ xem điểm' : 'Đang mở' },
+      { title: 'Học sinh chưa đủ điểm', render: (_, term) => missingIn(view.students, term.number) },
+      { title: 'Thao tác', align: 'right', render: (_, term) => {
+        const missing = missingIn(view.students, term.number)
+        return term.closed
+          ? <Popconfirm title={'Mở lại ' + name(term.number) + '?'} okText="Mở lại" cancelText="Hủy"
+            description={<p className={styles.confirmText}>Điểm được sửa trở lại và kết quả tính theo điểm đạt hiện hành. Chỉ mở được khi chưa phân lớp năm sau và chưa xác nhận tốt nghiệp.</p>}
+            onConfirm={() => onSend(() => http.post('/terms/' + term.id + '/reopen'), 'Đã mở lại ' + name(term.number) + '.')}>
+            <Button disabled={busy || view.terms.some(row => row.number > term.number && row.closed)}>Mở lại</Button></Popconfirm>
+          : <Popconfirm title={'Chốt ' + name(term.number) + '?'} okText="Chốt" cancelText="Hủy"
+            description={<p className={styles.confirmText}>{(term.end >= new Date().toLocaleDateString('sv-SE') ? 'Học kỳ này tới ngày ' + term.end.split('-').reverse().join('/') + ' mới kết thúc. ' : '') + (missing ? 'Còn ' + missing + ' học sinh chưa đủ điểm; chốt cả năm mà vẫn thiếu điểm thì tính là ở lại lớp. ' : '') +
+              'Sau khi chốt không sửa được điểm, phân công và lớp của học kỳ này. Đổi điểm đạt về sau không ảnh hưởng.'}</p>}
+            onConfirm={() => onSend(() => http.post('/terms/' + term.id + '/close'), 'Đã chốt ' + name(term.number) + '.')}>
+            <Button disabled={busy || view.terms.some(row => row.number < term.number && !row.closed)}>Chốt</Button></Popconfirm>
+      } },
+    ]} />
   </section>
 }
 
@@ -71,6 +97,8 @@ function PromotionList({ yearId, onChanged }) {
   const classNames = [...new Set(view.students.map(row => row.className))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))
   const rows = view.students.filter(row => (!className || row.className === className) && (!outcome || row.outcome === outcome))
     .sort((a, b) => a.className.localeCompare(b.className, 'vi', { numeric: true }) || a.id - b.id)
+  const yearClosed = view.terms.every(term => term.closed)
+  const leavers = awaitingGraduation(rows)
   const chosen = classId => Object.values(placements).filter(value => value === classId).length
   const termCell = number => (_, row) => {
     const term = row.terms.find(item => item.number === number)
@@ -99,16 +127,28 @@ function PromotionList({ yearId, onChanged }) {
     {error && <Alert type="error" showIcon closable title={error} onClose={() => setError('')} />}
     {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice('')} />}
     <Alert type="info" title="Đạt cả học kỳ I và học kỳ II thì được lên lớp. Có học kỳ chưa đạt thì ở lại lớp. Còn thiếu điểm thì chưa xét."
-      description="Học sinh vào trường từ học kỳ II được xét theo học kỳ II." />
+      description={'Học sinh vào trường từ học kỳ II được xét theo học kỳ II. ' + (yearClosed
+        ? 'Cả năm đã chốt nên thiếu điểm hoặc không học hết năm được tính là ở lại lớp.'
+        : 'Nên chốt cả hai học kỳ trước khi phân lớp để kết quả không thay đổi nữa.')} />
+    <TermClosing view={view} busy={busy} onSend={send} />
+    {awaitingGraduation(view.students).length > 0 && !yearClosed &&
+      <Alert type="warning" showIcon title="Chốt cả hai học kỳ thì mới xác nhận tốt nghiệp cho học sinh hoàn thành lớp 12 được." />}
     {!view.nextYear && <NewYear key={nextStart} startYear={nextStart} busy={busy}
       onCreate={values => void send(() => http.post('/school-years', values), 'Đã tạo năm học ' + yearName(nextStart) + '. Có thể phân lớp cho học sinh.')} />}
     <section className={styles.dataSurface} aria-label="Danh sách xét lên lớp">
-      <AcademicToolbar actions={view.nextYear && <>
+      <AcademicToolbar actions={<>
+        {yearClosed && awaitingGraduation(view.students).length > 0 && <Popconfirm title={'Xác nhận tốt nghiệp cho ' + leavers.length + ' học sinh?'}
+          okText="Xác nhận" cancelText="Hủy"
+          description={<p className={styles.confirmText}>Áp dụng cho học sinh hoàn thành lớp 12 đang hiện trong danh sách theo bộ lọc. Tài khoản bị khóa, hồ sơ và điểm được giữ.</p>}
+          onConfirm={() => void send(() => http.post('/promotion/graduates', { yearId, studentIds: leavers.map(row => row.id) }),
+            'Đã xác nhận tốt nghiệp cho ' + leavers.length + ' học sinh.')}>
+          <Button disabled={busy || !leavers.length}>Xác nhận tốt nghiệp ({leavers.length})</Button></Popconfirm>}
+        {view.nextYear && <>
         <Button disabled={busy} onClick={() => setPlacements(suggestPlacements(view, placements))}>Tự chọn lớp</Button>
         <Button disabled={busy || !count} onClick={() => setPlacements({})}>Bỏ chọn</Button>
         <Button type="primary" disabled={!count} loading={busy} onClick={() => void send(() => http.post('/promotion', {
           placements: Object.entries(placements).map(([studentId, classId]) => ({ studentId: Number(studentId), classId })),
-        }), 'Đã phân lớp năm học ' + yearName(nextStart) + ' cho ' + count + ' học sinh.')}>Lưu phân lớp ({count})</Button>
+        }), 'Đã phân lớp năm học ' + yearName(nextStart) + ' cho ' + count + ' học sinh.')}>Lưu phân lớp ({count})</Button></>}
       </>}>
         <SelectField label="Lớp" value={className} onChange={event => setClassName(event.target.value)}>
           <option value="">Tất cả</option>{classNames.map(name => <option key={name}>{name}</option>)}
@@ -124,7 +164,7 @@ function PromotionList({ yearId, onChanged }) {
           { title: 'Lớp', width: 80, dataIndex: 'className' },
           { title: 'TB học kỳ I', render: termCell(1) },
           { title: 'TB học kỳ II', render: termCell(2) },
-          { title: 'Kết quả', render: (_, row) => outcomeLabels[row.outcome] },
+          { title: 'Kết quả', render: (_, row) => outcomeText(row) },
           { title: 'Lớp năm học ' + yearName(nextStart), render: (_, row) => nextClass(row) },
         ]} />
     </section>

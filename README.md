@@ -39,3 +39,20 @@ URL trực tiếp yêu cầu phiên demo đúng vai trò. Khi chưa có phiên, 
 ## Dữ liệu demo và backend
 
 Bản demo chạy bằng frontend. Dữ liệu học vụ mẫu và các thay đổi được lưu trong `localStorage` của trình duyệt, còn phiên thử được lưu theo tab. Workspace demo chỉ có trong chế độ development. Frontend chưa kết nối MySQL thực tế hay dùng API nghiệp vụ và xác thực backend. Để chạy demo, chỉ cần khởi động client.
+
+## Web demo trên Render
+
+`Dockerfile` đóng gói giao diện, API và MySQL 8.4 kèm dữ liệu mẫu trong một container, `render.yaml` là cấu hình cho Render gói free.
+
+1. Đăng nhập [Render](https://dashboard.render.com), chọn **New > Blueprint** rồi chọn repo và nhánh chứa `render.yaml`.
+2. Nhập `DEMO_PASSWORD` (tối thiểu 8 ký tự), đây là mật khẩu chung của các tài khoản `quantri`, `gv01`, `gv02`, `hs001`, `hs101`. Lớp 12A1 có sẵn điểm cả năm để thử chốt học kỳ và xác nhận tốt nghiệp. `JWT_SECRET` được tự sinh.
+3. Chờ build xong rồi mở địa chỉ `https://<tên dịch vụ>.onrender.com`.
+
+Gói free không lưu ổ đĩa: dịch vụ ngủ sau 15 phút không có truy cập, và mỗi lần thức dậy hoặc triển khai lại thì dữ liệu về như ban đầu. Không nhập dữ liệu thật vào bản demo.
+
+Chạy thử trên máy có Docker, thay các giá trị trong ngoặc nhọn:
+
+```sh
+docker build -t tssis-demo .
+docker run --rm -p 10000:10000 -e JWT_SECRET=<ít nhất 32 ký tự> -e DEMO_PASSWORD=<mật khẩu demo> tssis-demo
+```

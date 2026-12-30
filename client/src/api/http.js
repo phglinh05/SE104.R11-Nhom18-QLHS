@@ -84,7 +84,18 @@ const details = {
   'Role and profile do not match': 'Vai trò và hồ sơ liên kết không khớp.',
   'Class name does not match grade level': 'Tên lớp phải bắt đầu bằng tên khối, ví dụ khối 10 là 10A1.',
   'Class with students cannot change grade level': 'Lớp đã có học sinh thì không đổi khối được.',
-  'Student has left the school': 'Học sinh đã nghỉ học hoặc chuyển trường.',
+  'Student has left the school': 'Học sinh đã nghỉ học, chuyển trường hoặc thôi học.',
+  'Student already graduated': 'Học sinh đã được xác nhận tốt nghiệp.',
+  'Student is not graduated': 'Học sinh chưa được xác nhận tốt nghiệp.',
+  'Student has not completed the final grade': 'Có học sinh chưa hoàn thành lớp 12 trong năm học này.',
+  'School year is not closed': 'Cần chốt cả hai học kỳ trước khi xác nhận tốt nghiệp.',
+  'Leave date falls in a closed term': 'Học kỳ này đã chốt. Ngày nghỉ phải sau ngày chốt, hoặc mở lại học kỳ trước.',
+  'Term state changed': 'Học kỳ vừa được người khác chốt hoặc mở lại. Hãy tải lại trang.',
+  'No open term in the class year': 'Các học kỳ của năm học này đã chốt nên không xếp hoặc chuyển lớp được.',
+  'Previous term is still open': 'Cần chốt học kỳ I trước.',
+  'Later term is already closed': 'Cần mở lại học kỳ II trước.',
+  'Year results are used for graduation': 'Đã xác nhận tốt nghiệp theo kết quả năm học này nên không mở lại được. Hủy xác nhận tốt nghiệp trước.',
+  'Year results are used for next year classes': 'Đã phân lớp năm sau theo kết quả năm học này nên không mở lại được.',
   'Leave date is in the future': 'Ngày nghỉ không được sau hôm nay.',
   'Class still has students': 'Lớp đã có học sinh nên không xóa được. Hãy chuyển học sinh sang lớp khác trước; lớp có học sinh đã nghỉ thì giữ lại.',
   'Class is used in saved reports': 'Lớp đã có trong báo cáo đã lưu nên không xóa được.',
@@ -98,6 +109,8 @@ const details = {
   'Expected the next school year': 'Chỉ tạo được năm học liền sau năm học mới nhất.',
   'School year dates are out of order': 'Các mốc thời gian của năm học chưa đúng thứ tự hoặc trùng năm học trước.',
   'Teacher is inactive': 'Giáo viên đã ngừng hoạt động.',
+  'Permission not found': 'Quyền này đã được thu hồi trước đó.',
+  'Cannot reset own password': 'Không tự cấp lại mật khẩu cho tài khoản đang đăng nhập.',
 }
 
 export function apiMessage(error) {

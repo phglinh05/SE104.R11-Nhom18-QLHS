@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Alert, Button } from 'antd'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useOutletContext } from 'react-router-dom'
 import { readAcademicData } from './academicData.js'
 import { useAcademicSnapshot, writeAcademicSnapshot } from './useAcademicSnapshot.js'
 import { useServerAcademicData } from './useServerAcademicData.js'
@@ -26,11 +26,7 @@ const modules = { students: Students, classes: Classes, teachers: Faculty, subje
 // Chưa đăng nhập thì giữ chế độ demo lưu trong trình duyệt như trước.
 function ServerConnection({ connected, remote }) {
   const [open, setOpen] = useState(false)
-  if (connected) {
-    return <Alert type="success" showIcon title="Đang dùng dữ liệu từ máy chủ (MySQL)."
-      action={<div className={styles.actions}><YearField remote={remote} />
-        <Button size="small" onClick={() => void logout()}>Ngắt kết nối</Button></div>} />
-  }
+  if (connected) return <YearField remote={remote} />
   return <>
     <Alert type="info" showIcon title="Đang dùng dữ liệu demo lưu trong trình duyệt."
       action={<Button size="small" onClick={() => setOpen(true)}>Đăng nhập máy chủ</Button>} />
@@ -47,6 +43,7 @@ function ServerConnection({ connected, remote }) {
 
 export default function AcademicWorkspace({ route, role }) {
   const location = useLocation()
+  const { principal } = useOutletContext()
   const token = useApiToken()
   const remote = useServerAcademicData(Boolean(token))
   const [{ data: localData, loadError }, setSnapshot] = useAcademicSnapshot()
@@ -76,7 +73,7 @@ export default function AcademicWorkspace({ route, role }) {
   }
 
   const workspace = (data, save) => <Workspace key={location.pathname + location.search + (token ? '#' + remote.dto?.year.id : '')} route={route.key} role={role}
-    year={token ? remote.dto?.year : undefined} reload={remote.reload}
+    year={token ? remote.dto?.year : undefined} reload={remote.reload} dto={token ? remote.dto : undefined} accountId={principal.account.id}
     data={data} save={save} query={new URLSearchParams(location.search)} />
 
   function content() {

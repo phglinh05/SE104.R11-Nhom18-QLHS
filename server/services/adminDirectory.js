@@ -1,8 +1,10 @@
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 import { reportRepository } from '../repositories/reports.js'
 import { schoolYearRepository } from '../repositories/schoolYear.js'
+import { teacherPermissionRepository } from '../repositories/teacherPermissions.js'
+import { publicPermission } from './teacherPermissions.js'
 import { adminOnly, email, fail, id, object, required, text } from './foundation.js'
-import { judgeStudents, placeStudents, today } from './schoolYear.js'
+import { judgeStudents, placeStudents, repeatsOf, today } from './schoolYear.js'
 
 // BUS cho các màn Admin: ảnh chụp dữ liệu của một năm học, lưu lớp, xếp lớp cả năm và sửa/mở khóa tài khoản.
 
@@ -69,6 +71,7 @@ export function adminDirectoryServices(run, clock = today) {
         const enrollments = await directory.enrollments(year.MaNamHoc)
         const offerings = await directory.offerings(year.MaNamHoc)
         const verdicts = await judgeStudents(context, year.NamBatDau)
+        const repeats = await repeatsOf(db, year.NamBatDau)
         const byStudent = new Map()
         const lastClass = new Map()
         for (const row of enrollments) {
@@ -81,7 +84,7 @@ export function adminDirectoryServices(run, clock = today) {
           years: (await directory.years()).map(row => ({ id: row.MaNamHoc, startYear: row.NamBatDau })),
           year: { id: year.MaNamHoc, startYear: year.NamBatDau, start: year.NgayBatDau, end: year.NgayKetThuc },
           terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, start: row.NgayBatDau, end: row.NgayKetThuc,
-            closed: Boolean(row.DaChot) })),
+            closed: Boolean(row.DaChot), subjectPass: row.NguongMonKhiChot, semesterPass: row.NguongKyKhiChot })),
           currentTermId: current?.MaHocKy ?? null,
           levels: (await directory.levels()).map(row => ({ id: row.MaKhoi, name: row.TenKhoi })),
           policy: { minAge: policy.TuoiToiThieu, maxAge: policy.TuoiToiDa, capacity: policy.SiSoToiDa,
@@ -92,7 +95,9 @@ export function adminDirectoryServices(run, clock = today) {
           students: (await directory.students()).map(row => ({ id: row.MaHocSinh, name: row.HoTen, gender: row.GioiTinh,
             birth: row.NgaySinh, address: row.DiaChi, email: row.Email, version: row.PhienBan,
             enrollments: byStudent.get(row.MaHocSinh) ?? {}, previous: previousYear(verdicts.get(row.MaHocSinh)),
-            left: row.NgayNghi ? { date: row.NgayNghi, reason: row.LyDoNghi, classId: lastClass.get(row.MaHocSinh) ?? null } : null })),
+            left: row.NgayNghi ? { date: row.NgayNghi, reason: row.LyDoNghi, note: row.GhiChuNghi,
+              classId: lastClass.get(row.MaHocSinh) ?? null } : null,
+            graduated: row.NgayTotNghiep, repeats: repeats.get(row.MaHocSinh) ?? 0 })),
           teachers: (await directory.teachers()).map(row => ({ id: row.MaGiaoVien, name: row.HoTen, email: row.Email,
             active: Boolean(row.HoatDong), version: row.PhienBan })),
           subjects: (await directory.subjects()).map(row => ({ id: row.MaMonHoc, name: row.TenMonHoc,
@@ -100,6 +105,7 @@ export function adminDirectoryServices(run, clock = today) {
             offeredTerms: offerings.filter(item => item.MaMonHoc === row.MaMonHoc && item.TinhVaoTongKet).map(item => item.MaHocKy) })),
           teaching: (await directory.teaching(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
             subjectId: row.MaMonHoc, teacherId: row.MaGiaoVien, version: row.PhienBan })),
+          permissions: (await teacherPermissionRepository(db).ofYear(year.MaNamHoc)).map(publicPermission),
           gradebooks: (await directory.gradebooks(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
             subjectId: row.MaMonHoc, version: row.PhienBan })),
           grades: (await directory.grades(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,

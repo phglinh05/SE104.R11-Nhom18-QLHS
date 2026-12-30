@@ -2,20 +2,22 @@ import { useState } from 'react'
 import { Button, Input, Popconfirm } from 'antd'
 import { AcademicLedger, AcademicLink, AcademicToolbar, Heading, SearchField, SelectField } from './academicUi.jsx'
 import { find, newId, normalize, removeSubject, saveSubject } from './academicData.js'
+import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
 function SubjectForm({ subject, save, onClose }) {
   const [name, setName] = useState(subject?.name ?? '')
+  const [submit, saving] = useSaving(save)
   const { confirmLeave } = useUnsavedChanges(name !== (subject?.name ?? ''), 'Tên môn có thay đổi chưa lưu. Rời biểu mẫu?')
-  return <form className={styles.paperForm} onSubmit={event => {
+  return <form className={styles.paperForm} onSubmit={async event => {
     event.preventDefault()
     const id = subject?.id ?? newId('MH')
-    if (save(current => saveSubject(current, { id, name, active: find(current.subjects, id)?.active ?? true }))) onClose()
+    if (await submit(current => saveSubject(current, { id, name, active: find(current.subjects, id)?.active ?? true }))) onClose()
   }}>
     <h2>{subject ? 'Đổi tên môn' : 'Thêm môn học'}</h2>
     <label className={styles.field}>Tên môn<Input required maxLength={80} value={name} onChange={event => setName(event.target.value)} /></label>
-    <div className={styles.actions}><Button type="primary" htmlType="submit">Lưu tên môn</Button>
+    <div className={styles.actions}><Button type="primary" htmlType="submit" loading={saving}>Lưu tên môn</Button>
       <Button onClick={() => confirmLeave(onClose)}>Hủy</Button></div>
   </form>
 }
