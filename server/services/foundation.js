@@ -1,6 +1,7 @@
-import { academicRepository, scoreDecimal } from '../repositories/academic.js'
+import { academicRepository } from '../repositories/academic.js'
 import { administrationRepository } from '../repositories/administration.js'
 import { appendAudit } from '../repositories/audit.js'
+import { scoreDecimal } from '../repositories/scores.js'
 import { teacherPermissionRepository } from '../repositories/teacherPermissions.js'
 import { databaseErrorKind, inTransaction } from '../repositories/transaction.js'
 

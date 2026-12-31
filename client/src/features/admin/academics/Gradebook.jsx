@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from 'antd'
 import { AcademicGrid, AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SelectField, SemesterOptions, SearchField } from './academicUi.jsx'
-import { boardStatus, checkGradeDraft, classIn, displayScore, find, gradeLevels, isClosedTerm, markKey, normalize, parseScore as toScore, saveGradeboard, slotKey, subjectAverage, validScore } from './academicData.js'
+import { boardStatus, checkGradeDraft, classIn, currentRules, displayScore, find, gradeLevels, inRange, isClosedTerm, markKey, normalize, parseScore as toScore, rangeText, saveGradeboard, scoreColumns, scoreTypesOf, slotKey, subjectAverage } from './academicData.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
@@ -17,14 +17,16 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
     return () => { mounted.current = false }
   }, [])
   const cellKey = row => markKey(row.id, subjectId, term)
-  const scoreLabels = ['Điểm 15 phút', 'Điểm 1 tiết']
-  if (data.finalTerms?.includes(String(term))) scoreLabels.push('Điểm cuối kỳ')
+  const policy = currentRules(data)
+  const types = scoreTypesOf(data, term)
+  const scoreLabels = scoreColumns(types).map(column => column.label)
+  const wrong = score => score !== null && !inRange(score, policy)
   const pair = row => draft[row.id] ?? scoreLabels.map((_, column) => String(data.marks[cellKey(row)]?.[column] ?? ''))
-  const visible = rows.filter(row => (status !== 'incomplete' || subjectAverage(data.marks[cellKey(row)]) == null) &&
+  const visible = rows.filter(row => (status !== 'incomplete' || subjectAverage(data.marks[cellKey(row)], types) == null) &&
     normalize(row.id + ' ' + row.name).includes(normalize(search)))
-  const completed = rows.filter(row => subjectAverage(data.marks[cellKey(row)]) != null).length
+  const completed = rows.filter(row => subjectAverage(data.marks[cellKey(row)], types) != null).length
   const dirty = Object.keys(draft).length > 0
-  const invalid = Object.values(draft).some(values => values.map(toScore).some(value => value !== null && !validScore(value)))
+  const invalid = Object.values(draft).some(values => values.map(toScore).some(wrong))
 
   // `save` có thể trả về Promise (chờ máy chủ). Chỉ bỏ bản nháp khi đã lưu thành công.
   async function submit() {
@@ -50,8 +52,8 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
 
   return <>
     <div className={styles.context}><strong>{completed}/{rows.length} học sinh đủ điểm</strong>
-      <span className={dirty ? styles.pending : undefined} aria-live="polite">{saving ? 'Đang lưu…' : dirty ? 'Có thay đổi chưa lưu' : feedback || 'Điểm từ 0 đến 10'}</span></div>
-    {invalid && <Alert title="Kiểm tra các ô điểm được đánh dấu. Điểm hợp lệ từ 0 đến 10, tối đa 2 chữ số thập phân." type="error" />}
+      <span className={dirty ? styles.pending : undefined} aria-live="polite">{saving ? 'Đang lưu…' : dirty ? 'Có thay đổi chưa lưu' : feedback || 'Điểm ' + rangeText(policy)}</span></div>
+    {invalid && <Alert title={'Kiểm tra các ô điểm được đánh dấu. Điểm hợp lệ ' + rangeText(policy) + ', tối đa 2 chữ số thập phân.'} type="error" />}
     {visible.length ? <div className={styles.gradeGrid}><AcademicGrid label="Lưới điểm học sinh">
       <thead><tr><th scope="col">STT</th><th scope="col">Mã học sinh</th><th scope="col">Họ và tên</th>{scoreLabels.map(label => <th key={label} scope="col" className={styles.numeric}>{label}</th>)}<th scope="col" className={styles.resultCell}>TBM</th></tr></thead>
         <tbody>{visible.map((row, index) => {
@@ -60,7 +62,7 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
             {values.map((value, column) => {
               const score = toScore(value)
               return <td className={styles.numeric} key={scoreLabels[column]}>{editing ? <input
-                aria-label={row.name + ' · ' + scoreLabels[column]} aria-invalid={score !== null && !validScore(score)}
+                aria-label={row.name + ' · ' + scoreLabels[column]} aria-invalid={wrong(score)}
                 data-cell={index + '-' + column} inputMode="decimal" value={value} readOnly={saving}
                 onKeyDown={event => move(event, index, column)}
                 onChange={event => {
@@ -73,7 +75,7 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
                 }} />
                 : displayScore(score)}</td>
             })}
-            <td className={styles.resultCell}>{displayScore(subjectAverage(values.map(toScore)))}</td>
+            <td className={styles.resultCell}>{displayScore(subjectAverage(values.map(toScore), types))}</td>
           </tr>
         })}</tbody>
     </AcademicGrid></div> : <NoResults>Không có học sinh trong danh sách này</NoResults>}
@@ -146,7 +148,7 @@ function GradeRegister({ data, query }) {
       const key = slotKey(group.id, subject.id, term)
       const marks = roster.map(student => data.marks[markKey(student.id, subject.id, term)])
       if (!subject.active && !marks.some(Boolean) && !data.assignments[key]) return []
-      const state = boardStatus(marks)
+      const state = boardStatus(marks, scoreTypesOf(data, term))
       const teacher = find(data.teachers, data.assignments[key])?.name ?? ''
       if ((status && (status === 'incomplete' ? state === 'complete' : state !== status)) ||
         !normalize(group.name + ' ' + subject.name + ' ' + teacher).includes(normalize(search))) return []

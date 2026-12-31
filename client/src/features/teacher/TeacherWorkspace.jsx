@@ -5,7 +5,7 @@ import { EmptyState, ErrorState } from '../../components/common'
 import { devWorkspacePath } from '../../routes/workspaceRoutes.js'
 import { accountsOf } from '../admin/academics/accountData.js'
 import { AcademicLedger, AcademicToolbar, Heading, SearchField, SelectField, SemesterField } from '../admin/academics/academicUi.jsx'
-import { currentRules, displayScore, find, markKey, normalize, reaches, reportDraft, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { currentRules, displayScore, find, markKey, normalize, reaches, reportDraft, scoreColumns, scoreTypesOf, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
 import { feId, serverIdOf } from '../admin/academics/serverAcademicData.js'
 import { permissionTypes } from '../admin/academics/permissionData.js'
 import { GradeGrid } from '../admin/academics/Gradebook.jsx'
@@ -171,10 +171,11 @@ function Classes({ data, scope, term, setTerm, query, dto }) {
 }
 
 function ResultsTable({ data, student, slots, term, homeroom }) {
+  const types = scoreTypesOf(data, term)
   const rows = slots.filter(slot => slot.group.id === student.classId).map(slot => {
-    const pair = data.marks[markKey(student.id, slot.subject.id, term)]
-    const average = subjectAverage(pair)
-    return { id: slot.subject.id, name: slot.subject.name, shortScore: pair?.[0], periodScore: pair?.[1], finalScore: pair?.[2], average, state: average == null ? 'Chưa đủ điểm' :
+    const scores = data.marks[markKey(student.id, slot.subject.id, term)] ?? []
+    const average = subjectAverage(scores, types)
+    return { id: slot.subject.id, name: slot.subject.name, scores, average, state: average == null ? 'Chưa đủ điểm' :
       reaches(average, currentRules(data, term).subjectPass) ? 'Đạt' : 'Chưa đạt' }
   })
   const result = homeroom ? semesterResult(data, student.id, term) : null
@@ -182,9 +183,7 @@ function ResultsTable({ data, student, slots, term, homeroom }) {
     {result && <p>Trung bình học kỳ {term} · {displayScore(result.average)} · {result.average == null ? 'Chưa đủ điểm' : result.pass ? 'Đạt' : 'Chưa đạt'}</p>}
     <AcademicLedger rowKey="id" dataSource={rows} pagination={pagination} scroll={{ x: 420 }} columns={[
       { title: 'Môn học', render: (_, row) => <TeacherLink to="grades" query={{ classId: student.classId, subjectId: row.id, semester: term }}>{row.name}</TeacherLink> },
-      { title: 'Điểm 15 phút', render: (_, row) => displayScore(row.shortScore) },
-      { title: 'Điểm 1 tiết', render: (_, row) => displayScore(row.periodScore) },
-      ...(data.finalTerms?.includes(String(term)) ? [{ title: 'Điểm cuối kỳ', render: (_, row) => displayScore(row.finalScore) }] : []),
+      ...scoreColumns(types).map(({ label }, index) => ({ title: label, render: (_, row) => displayScore(row.scores[index]) })),
       { title: 'Trung bình môn', render: (_, row) => displayScore(row.average) },
       { title: 'Kết quả', dataIndex: 'state' },
     ]} />

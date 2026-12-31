@@ -54,9 +54,12 @@ async function prepare() {
       const boards = classes.flatMap((c, i) => subjects.map((s, j) => [c.MaLop, termId, s.MaMonHoc, yearId, teachers[(i * 10 + j) % 200].MaGiaoVien]))
       await batch(cx, 'INSERT INTO PHANCONGGIANGDAY (MaLop,MaHocKy,MaMonHoc,MaNamHoc,MaGiaoVien) VALUES ', boards)
       await batch(cx, 'INSERT INTO BANGDIEM (MaLop,MaHocKy,MaMonHoc,MaNamHoc) VALUES ', boards.map(row => row.slice(0, 4)))
-      await cx.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop,Diem15Phut,Diem1Tiet)
-        SELECT b.MaBangDiem,e.MaHocSinh,e.MaHocKy,e.MaLop,MOD(e.MaHocSinh,11),MOD(b.MaBangDiem+e.MaHocSinh,11)
+      await cx.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop)
+        SELECT b.MaBangDiem,e.MaHocSinh,e.MaHocKy,e.MaLop
         FROM BANGDIEM b JOIN XEPLOP e ON e.MaLop=b.MaLop AND e.MaHocKy=b.MaHocKy WHERE b.MaHocKy=?`, [termId])
+      await cx.execute(`INSERT INTO DIEMTHANHPHAN (MaBangDiem,MaHocSinh,MaLoaiDiem,Lan,Diem)
+        SELECT c.MaBangDiem,c.MaHocSinh,l.MaLoaiDiem,1,MOD(c.MaBangDiem*l.ThuTu+c.MaHocSinh,11)
+        FROM CTBANGDIEMMON c CROSS JOIN LOAIDIEM l WHERE c.MaHocKy=?`, [termId])
     }
   })
 }
@@ -71,7 +74,7 @@ function planTables(node, result = []) {
 
 try {
   await prepare()
-  await db.query('ANALYZE TABLE HOCSINH,XEPLOP,BANGDIEM,CTBANGDIEMMON,PHANCONGGIANGDAY')
+  await db.query('ANALYZE TABLE HOCSINH,XEPLOP,BANGDIEM,CTBANGDIEMMON,DIEMTHANHPHAN,PHANCONGGIANGDAY')
   const [[sample]] = await db.query(`SELECT e.MaHocSinh AS studentId,b.MaLop AS classId,b.MaHocKy AS termId,b.MaMonHoc AS subjectId,p.MaGiaoVien AS teacherId
     FROM NAMHOC n JOIN BANGDIEM b ON b.MaNamHoc=n.MaNamHoc
     JOIN XEPLOP e ON e.MaLop=b.MaLop AND e.MaHocKy=b.MaHocKy
@@ -107,7 +110,7 @@ try {
   for (const [name, sql, args] of [
     ['roster', 'SELECT MaHocSinh FROM XEPLOP WHERE MaLop=? AND MaHocKy=? ORDER BY MaHocSinh', [classId, termId]],
     ['teaching', 'SELECT MaLop,MaMonHoc FROM PHANCONGGIANGDAY WHERE MaGiaoVien=? AND MaHocKy=? ORDER BY MaLop,MaMonHoc', [teacherId, termId]],
-    ['gradebook', 'SELECT d.Diem15Phut,d.Diem1Tiet FROM BANGDIEM b JOIN CTBANGDIEMMON d ON d.MaBangDiem=b.MaBangDiem WHERE b.MaLop=? AND b.MaHocKy=? AND b.MaMonHoc=?', [classId, termId, subjectId]],
+    ['gradebook', 'SELECT d.MaHocSinh,d.MaLoaiDiem,d.Lan,d.Diem FROM BANGDIEM b JOIN DIEMTHANHPHAN d ON d.MaBangDiem=b.MaBangDiem WHERE b.MaLop=? AND b.MaHocKy=? AND b.MaMonHoc=?', [classId, termId, subjectId]],
     ['history', 'SELECT MaHocKy,MaLop FROM XEPLOP WHERE MaHocSinh=?', [studentId]],
   ]) {
     const [[plan]] = await db.execute('EXPLAIN FORMAT=JSON ' + sql, args)

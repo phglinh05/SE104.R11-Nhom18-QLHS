@@ -27,7 +27,10 @@ const meanings = {
   HanhDong: ['Loại thao tác được whitelist', 'assign'], LoaiTaiNguyen: ['Loại tài nguyên được whitelist', 'teaching'],
   KhoaTaiNguyen: ['Khóa tài nguyên dạng số hoặc tổ hợp số', '1:2:3'], TuongQuan: ['Mã liên kết yêu cầu', 'fixture-request'],
   Truoc: ['Giá trị thay đổi trước thao tác theo allowlist', '{"teacherId":1}'], Sau: ['Giá trị thay đổi sau thao tác theo allowlist', '{"teacherId":2}'],
-  MaBangDiem: ['Định danh đầu bảng điểm', '8'], Diem15Phut: ['Điểm 15 phút', '0.00'], Diem1Tiet: ['Điểm một tiết', '9.00'],
+  MaBangDiem: ['Định danh đầu bảng điểm', '8'], MaLoaiDiem: ['Mã loại điểm', '15PHUT'], TenLoaiDiem: ['Tên loại điểm', 'Điểm 15 phút'],
+  ThuTu: ['Thứ tự hiển thị loại điểm', '1'], SoCot: ['Số cột điểm mỗi môn trong một học kỳ, 0 là không dùng', '1'], HeSo: ['Hệ số khi tính trung bình môn', '2.00'],
+  Lan: ['Cột điểm thứ mấy của loại điểm', '1'], Diem: ['Điểm của một lần kiểm tra', '8.00'],
+  DiemToiThieu: ['Điểm nhỏ nhất được nhập', '0.00'], DiemToiDa: ['Điểm lớn nhất được nhập', '10.00'],
   MaQuyen: ['Định danh quyền bổ sung của giáo viên', '3'],
   LoaiQuyen: ['XEM_LOP xem cả lớp, XEM_DIEM xem điểm một môn, NHAP_DIEM nhập và sửa điểm một môn', 'NHAP_DIEM'],
   KhoaMon: ['Mã môn hoặc 0 khi quyền áp dụng cả lớp, tự sinh để chống trùng', '5'],
@@ -67,7 +70,7 @@ try {
   const escape = value => String(value).replaceAll('|', '\\|').replace(/[\r\n]+/gu, ' ')
   const group = (rows, key) => Map.groupBy(rows, key)
   const lines = ['# Từ điển dữ liệu Phase 12.2', '',
-    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 007. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
+    'Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 010. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT, riêng DIEMTHANHPHAN xóa theo CTBANGDIEMMON. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.', '',
     '[Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)', '', '## ERD vật lý', '', '```mermaid', 'erDiagram']
   for (const [name, children] of group(keys.filter(key => key.rt), key => key.t + ':' + key.n)) {
     const { t, rt } = children[0]
@@ -98,7 +101,7 @@ try {
       const history = /^(?:CT)?BAOCAO|^NHATKY|^SCHEMA/u.test(table) ? 'Bất biến sau khi ghi' :
         /XEPLOP|PHANCONG|HOCKY|BANGDIEM|MONHOCKY/u.test(table) ? 'Giữ phiên hoặc kỳ lịch sử' : 'Giữ định danh đã tham chiếu'
       const sensitivity = col.c === 'PasswordHash' ? 'Bí mật xác thực' :
-        /^(?:TenDangNhap|Email|HoTen|NgaySinh|GioiTinh|DiaChi|MaHocSinh|MaTaiKhoan|NguoiLap|MaGiaoVien|Diem15Phut|Diem1Tiet|Truoc|Sau)/u.test(col.c) ? 'Hạn chế' : 'Nội bộ'
+        /^(?:TenDangNhap|Email|HoTen|NgaySinh|GioiTinh|DiaChi|MaHocSinh|MaTaiKhoan|NguoiLap|MaGiaoVien|Diem$|Truoc|Sau)/u.test(col.c) ? 'Hạn chế' : 'Nội bộ'
       const constraints = keys.filter(key => key.t === table && key.c === col.c)
         .map(key => key.kind + ' ' + key.n + (key.rt ? ' → ' + key.rt + '.' + key.rc : ''))
       if (checks.some(check => check.t === table && check.clause.includes('`' + col.c + '`'))) constraints.push('CHECK bên dưới')

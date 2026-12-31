@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiMessage, http } from '../../api/http.js'
-import { gradePayload, markFromDto, markKey, slotKey } from '../admin/academics/academicData.js'
+import { gradePayload, markFromDto, markKey, scoreTypesOf, slotKey, toScoreTypes } from '../admin/academics/academicData.js'
 import { feId } from '../admin/academics/serverAcademicData.js'
 
 // Dữ liệu các màn Giáo viên lấy từ GET /api/teacher/workspace, chuyển sang đúng dạng `data` mà TeacherWorkspace đang dùng.
 // Danh sách lớp thay đổi theo kỳ nên mỗi học kỳ có một `data` riêng.
+const number = value => (value == null ? null : Number(value))
 const termOf = (dto, term) => dto.terms.find(row => String(row.number) === term)
 
 export function toTeacherData(dto, term) {
   const view = termOf(dto, term) ?? { classes: [], students: [], subjects: [], teaching: [], grades: [], permissions: [], reports: [] }
+  const scoreTypes = toScoreTypes(view.scoreTypes)
   const classId = id => feId('class', id)
   const subjectId = id => feId('subject', id)
   const me = { id: feId('teacher', dto.teacher.id), name: dto.teacher.name, email: dto.teacher.email }
@@ -18,10 +20,9 @@ export function toTeacherData(dto, term) {
   for (const row of view.teaching) know(row.teacherId, row.teacher)
   return {
     closed: Boolean(view.closed),
-    multiScoreTerms: view.multiScores ? [term] : [],
-    finalTerms: view.finalRequired ? [term] : [],
+    scoreTypes: { [term]: scoreTypes },
     closedTerms: view.closed ? [term] : [],
-    regulations: { subjectPass: Number((view.policy ?? dto.policy).subjectPass), semesterPass: Number((view.policy ?? dto.policy).semesterPass) },
+    regulations: { minScore: Number(dto.policy.minScore), maxScore: Number(dto.policy.maxScore), subjectPass: Number((view.policy ?? dto.policy).subjectPass), semesterPass: Number((view.policy ?? dto.policy).semesterPass) },
     classes: view.classes.map(row => ({ id: classId(row.id), name: row.name, level: row.level, active: row.active,
       homeroom: feId('teacher', row.homeroomTeacherId) })),
     students: view.students.map(row => ({ id: feId('student', row.id), name: row.name, classId: classId(row.classId) })),
@@ -29,7 +30,7 @@ export function toTeacherData(dto, term) {
     // active: còn nhập điểm được; counted: có tính vào TB học kỳ (theo MONHOCKY, giống BUS)
     subjects: view.subjects.map(row => ({ id: subjectId(row.id), name: row.name, active: row.active && row.counted, counted: row.counted })),
     marks: Object.fromEntries(view.grades.map(row => [markKey(feId('student', row.studentId), subjectId(row.subjectId), term),
-      markFromDto(row, view)])),
+      markFromDto(row, scoreTypes)])),
     assignments: Object.fromEntries(view.teaching.map(row => [slotKey(classId(row.classId), subjectId(row.subjectId), term),
       feId('teacher', row.teacherId)])),
     // Quyền Admin cấp thêm ngoài phân công
@@ -49,8 +50,8 @@ export function gradeRequests(dto, term, before, after) {
   const view = termOf(dto, term)
   const boards = new Map()
   for (const [key, pair] of Object.entries(after.marks)) {
-    const old = before.marks[key] ?? [null, null]
-    if (JSON.stringify(old) === JSON.stringify(pair)) continue
+    const old = before.marks[key] ?? []
+    if (JSON.stringify(old) === JSON.stringify(pair) || [...old, ...pair].every(value => value == null)) continue
     const [studentKey, subjectKey] = key.split('/')
     const student = view.students.find(row => feId('student', row.id) === studentKey)
     const subject = view.subjects.find(row => feId('subject', row.id) === subjectKey)
@@ -61,7 +62,7 @@ export function gradeRequests(dto, term, before, after) {
       boards.set(id, { url: '/classes/' + student.classId + '/gradebook',
         body: { termId: view.id, subjectId: subject.id, version, entries: [] } })
     }
-    boards.get(id).body.entries.push({ studentId: student.id, ...gradePayload(pair, value => value == null ? null : String(value)) })
+    boards.get(id).body.entries.push({ studentId: student.id, ...gradePayload(pair, scoreTypesOf(after, term), value => value == null ? null : String(value)) })
   }
   return [...boards.values()]
 }

@@ -12,10 +12,13 @@ export async function makeAcademicFixture(pool) {
     const yearId = await insert(db, 'INSERT INTO NAMHOC (NamBatDau,NgayBatDau,NgayKetThuc) VALUES (?,?,?)',
       [year, year + '-09-01', (year + 1) + '-06-30'])
     function term(number, start, end) {
-      return insert(db, 'INSERT INTO HOCKY (MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,TinhDiemCuoiKy) VALUES (?,?,?,?,0)', [yearId, number, start, end])
+      return insert(db, 'INSERT INTO HOCKY (MaNamHoc,SoKy,NgayBatDau,NgayKetThuc) VALUES (?,?,?,?)', [yearId, number, start, end])
     }
     const termId = await term(1, year + '-09-01', year + '-12-31')
     const term2 = await term(2, (year + 1) + '-01-01', (year + 1) + '-06-30')
+    // Hai kỳ của năm mẫu tính theo công thức cũ: 15 phút hệ số 1, 1 tiết hệ số 2, không có điểm cuối kỳ
+    await db.execute(`INSERT INTO LOAIDIEMHOCKY (MaHocKy,MaLoaiDiem,SoCot,HeSo) SELECT k.MaHocKy,l.MaLoaiDiem,IF(l.MaLoaiDiem='CUOIKY',0,1),l.HeSo
+      FROM HOCKY k CROSS JOIN LOAIDIEM l WHERE k.MaHocKy IN (?,?)`, [termId, term2])
     const [[level]] = await db.query("SELECT MaKhoi FROM KHOI WHERE TenKhoi='10'")
     const classId = await insert(db, 'INSERT INTO LOP (MaKhoi,MaNamHoc,TenLop) VALUES (?,?,?)', [level.MaKhoi, yearId, '10A1'])
     const otherClass = await insert(db, 'INSERT INTO LOP (MaKhoi,MaNamHoc,TenLop) VALUES (?,?,?)', [level.MaKhoi, yearId, '10A2'])

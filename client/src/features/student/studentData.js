@@ -1,5 +1,5 @@
 import { accountIdentity, accountsOf } from '../admin/academics/accountData.js'
-import { currentRules, find, markKey, reaches, semesterResult, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { currentRules, find, markKey, reaches, scoreColumns, scoreTypesOf, semesterResult, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
 
 export function studentView(data, studentId, term) {
   const student = find(data.students, studentId)
@@ -9,13 +9,14 @@ export function studentView(data, studentId, term) {
   const group = find(data.classes, student.classId)
   const homeroom = group?.homeroom ? find(data.teachers, group.homeroom)?.name : undefined
   const policy = currentRules(data, term)
+  const types = scoreTypesOf(data, term)
   const counts = { pass: 0, fail: 0, missing: 0 }
   const results = data.subjects.filter(subject => subject.active).map(subject => {
-    const pair = data.marks[markKey(student.id, subject.id, term)]
-    const average = subjectAverage(pair)
+    const scores = data.marks[markKey(student.id, subject.id, term)] ?? []
+    const average = subjectAverage(scores, types)
     const status = average == null ? 'missing' : reaches(average, policy.subjectPass) ? 'pass' : 'fail'
     counts[status]++
-    return { id: subject.id, name: subject.name, shortScore: pair?.[0], periodScore: pair?.[1], finalScore: pair?.[2], average, status }
+    return { id: subject.id, name: subject.name, scores, average, status }
   })
   const teaching = group ? results.flatMap(subject => {
     const teacher = find(data.teachers, data.assignments[slotKey(group.id, subject.id, term)])
@@ -31,13 +32,13 @@ export function studentView(data, studentId, term) {
       size: data.students.reduce((total, row) => total + Number(row.classId === group.id), 0) },
     account: account && { username: account.username, email: accountIdentity(data, account).email,
       role: account.role, locked: account.locked },
-    results, counts, teaching,
+    scoreColumns: scoreColumns(types), results, counts, teaching,
     termProgress: semesters.map(value => {
       const pairs = data.subjects.filter(subject => subject.active).map(subject =>
         data.marks[markKey(student.id, subject.id, value)])
       return { term: value, placed: true, total: pairs.length,
         entered: pairs.some(pair => pair?.some(score => score != null)),
-        complete: pairs.filter(pair => subjectAverage(pair) != null).length }
+        complete: pairs.filter(pair => subjectAverage(pair, scoreTypesOf(data, value)) != null).length }
     }),
     semester: semesterResult(data, student.id, term, policy),
   }

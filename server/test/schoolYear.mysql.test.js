@@ -30,7 +30,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
     const levels = Object.fromEntries((await db.query('SELECT MaKhoi,TenKhoi FROM KHOI'))[0].map(row => [row.TenKhoi, row.MaKhoi]))
     const versionOf = async (classId, termId) => (await bus.grades.gradebook(actor, classId, termId, f.subjectId)).version
     const grade = async (classId, termId, studentId, shortScore, periodScore) => bus.grades.save(actor, { classId, termId,
-      subjectId: f.subjectId, version: await versionOf(classId, termId), grades: [{ studentId, shortScore, periodScore }] })
+      subjectId: f.subjectId, version: await versionOf(classId, termId), grades: [{ studentId, scores: { '15PHUT': [shortScore], '1TIET': [periodScore] } }] })
     const offered = async (termId, subjectId) => (await db.execute(
       'SELECT TinhVaoTongKet FROM MONHOCKY WHERE MaHocKy=? AND MaMonHoc=?', [termId, subjectId]))[0][0]?.TinhVaoTongKet
     const rule = { code: 'RULE_VIOLATION' }
@@ -76,7 +76,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       const moved = await bus.schoolYear.transfer(actor, good, f.otherClass)
       assert.deepEqual(moved.termIds, [f.termId, f.term2])
       const target = await bus.grades.gradebook(actor, f.otherClass, f.termId, f.subjectId)
-      assert.deepEqual(target.rows.map(row => [row.MaHocSinh, row.Diem15Phut, row.Diem1Tiet]), [[good, '8.00', '9.00']])
+      assert.deepEqual(target.rows.map(row => [row.MaHocSinh, row.Diem['15PHUT'][0], row.Diem['1TIET'][0]]), [[good, '8.00', '9.00']])
       assert.deepEqual((await bus.grades.gradebook(actor, f.classId, f.termId, f.subjectId)).rows.map(row => row.MaHocSinh), [weak, unfinished])
       const filler = f.students[3]
       await bus.directory.enrollYear(actor, f.otherClass, [filler])
@@ -199,12 +199,12 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       assert.ok(subjects >= 1)
       await db.execute('UPDATE MONHOCKY SET TinhVaoTongKet=(MaMonHoc=?) WHERE MaHocKy IN (?,?)', [f.subjectId, first.id, second.id])
       for (const term of [first, second]) {
-        assert.equal(term.finalRequired, true)
+        assert.deepEqual(term.scoreTypes.map(row => [row.code, row.columns, row.weight]), [['15PHUT', 1, '1.00'], ['1TIET', 1, '2.00'], ['CUOIKY', 1, '3.00']])
         await during.grades.save(actor, { classId: group.MaLop, termId: term.id, subjectId: f.subjectId, version: 0,
-          grades: [{ studentId: senior, shortScore: '4', periodScore: '7', finalScore: '6' }] })
+          grades: [{ studentId: senior, scores: { '15PHUT': ['4'], '1TIET': ['7'], CUOIKY: ['6'] } }] })
         const result = await during.studentPortal.results(actor, senior, term.id)
         assert.equal(result.subjects[0].average, 6)
-        assert.equal(result.subjects[0].finalScore, 6)
+        assert.equal(result.subjects[0].scores.CUOIKY[0], 6)
       }
       await bus.administration.assign(actor, { type: 'teaching', classId: group.MaLop, termId: first.id, subjectId: f.subjectId, teacherId: f.teacher })
       const [login] = await db.execute("INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaGiaoVien) VALUES (?,?,'TEACHER',?)",
@@ -292,7 +292,7 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       for (const termId of [f2.termId, f2.term2]) {
         await service.students.enroll(admin, f2.classId, termId, [passed, failed])
         await service.grades.save(admin, { classId: f2.classId, termId, subjectId: f2.subjectId, version: 0,
-          grades: [{ studentId: passed, shortScore: '8', periodScore: '8' }, { studentId: failed, shortScore: '4', periodScore: '4' }] })
+          grades: [{ studentId: passed, scores: { '15PHUT': ['8'], '1TIET': ['8'] } }, { studentId: failed, scores: { '15PHUT': ['4'], '1TIET': ['4'] } }] })
       }
       await service.schoolYear.closeTerm(admin, f2.termId)
       const closed = await service.schoolYear.closeTerm(admin, f2.term2)

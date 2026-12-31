@@ -1,5 +1,6 @@
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 import { schoolYearRepository } from '../repositories/schoolYear.js'
+import { scoreTypeRepository } from '../repositories/scores.js'
 import { adminOnly, date, fail, id, object, required, text } from './foundation.js'
 import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
 
@@ -47,7 +48,7 @@ export async function judgeStudents({ db, academic, admin }, startYear, studentI
     for (const row of await repo.yearGrades(year.MaNamHoc, latest.filter(item => item.NamBatDau === begin).map(item => item.MaHocSinh))) {
       const byTerm = students.get(row.MaHocSinh) ?? new Map()
       const entry = byTerm.get(row.MaHocKy) ?? { group: row, averages: [] }
-      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage({ ...row, ...terms.find(term => term.MaHocKy === row.MaHocKy) }))
+      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage(row, terms.find(term => term.MaHocKy === row.MaHocKy).LoaiDiem))
       byTerm.set(row.MaHocKy, entry)
       students.set(row.MaHocSinh, byTerm)
     }
@@ -181,7 +182,7 @@ export function schoolYearServices(run, clock = today) {
   }
 
   return {
-    // Chốt học kỳ: khóa điểm, phân công, xếp lớp của kỳ và giữ điểm đạt đang áp dụng.
+    // Chốt học kỳ: khóa điểm, phân công, xếp lớp của kỳ và giữ điểm đạt, số cột, hệ số đang áp dụng.
     closeTerm(actor, termId) {
       return run(actor, adminOnly, async context => {
         const { term, terms } = await termInYear(context, termId)
@@ -189,6 +190,7 @@ export function schoolYearServices(run, clock = today) {
         if (terms.some(row => row.SoKy < term.SoKy && !row.DaChot)) fail('RULE_VIOLATION', 'Previous term is still open')
         const { policy } = context
         await schoolYearRepository(context.db).closeTerm(term.MaHocKy, policy, clock())
+        await scoreTypeRepository(context.db).keepForTerm(term.MaHocKy)
         await context.audit({ resource: 'term', resourceId: term.MaHocKy, action: 'close', before: { closed: false },
           after: { closed: true, subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy } })
         let autoPlacement
@@ -407,7 +409,7 @@ export function schoolYearServices(run, clock = today) {
             const gradebookId = header?.MaBangDiem ?? await academic.insertGradebook({ ...slot, yearId: group.MaNamHoc })
             if (header) await academic.advanceGradebook(gradebookId, header.PhienBan)
             await academic.writeGrade({ gradebookId, studentId, termId, classId: group.MaLop,
-              shortScore: grade.Diem15Phut, periodScore: grade.Diem1Tiet, finalScore: grade.DiemCuoiKy, shortScores: grade.CacDiem15Phut, periodScores: grade.CacDiem1Tiet })
+              scores: grade.Diem })
           }
           await audit({ resource: 'enrollment', resourceId: studentId + ':' + termId, action: 'update',
             before: { studentId, classId: from, termId }, after: { studentId, classId: group.MaLop, termId } })

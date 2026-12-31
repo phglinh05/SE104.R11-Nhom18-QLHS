@@ -1,4 +1,5 @@
 import { stillStudying } from './academic.js'
+import { scoreCells, withScores } from './scores.js'
 
 // DAL cho các màn Giáo viên: chỉ đọc dữ liệu của những lớp được truyền vào (BUS xác định phạm vi phụ trách).
 export function teacherPortalRepository(db) {
@@ -27,10 +28,10 @@ export function teacherPortalRepository(db) {
       return inClasses(classIds, `SELECT MaBangDiem,MaLop,MaMonHoc,PhienBan FROM BANGDIEM
         WHERE MaHocKy=? AND MaLop IN (:classes)`, [termId])
     },
-    grades(termId, classIds) {
-      return inClasses(classIds, `SELECT b.MaLop,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,d.CacDiem15Phut,d.CacDiem1Tiet
+    async grades(termId, classIds) {
+      return withScores(await inClasses(classIds, `SELECT b.MaLop,b.MaMonHoc,d.MaHocSinh,${scoreCells('d')}
         FROM CTBANGDIEMMON d JOIN BANGDIEM b USING (MaBangDiem) JOIN HOCSINH h ON h.MaHocSinh=d.MaHocSinh
-        JOIN HOCKY k ON k.MaHocKy=b.MaHocKy WHERE ${stillStudying} AND b.MaHocKy=? AND b.MaLop IN (:classes)`, [termId])
+        JOIN HOCKY k ON k.MaHocKy=b.MaHocKy WHERE ${stillStudying} AND b.MaHocKy=? AND b.MaLop IN (:classes)`, [termId]))
     },
   }
 }

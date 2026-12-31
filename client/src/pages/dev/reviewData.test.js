@@ -17,7 +17,7 @@ test('review additions are shared and repeat-safe on an old snapshot', () => {
     assert.equal(view.group.homeroom, 'Nguyễn Minh An')
     assert.equal(teacherScope(plan.next, 'GV01', term).slots.filter(row => row.writable).length, seed.subjects.length)
   }
-  assert.equal(studentView(plan.next, 'HS001', '2').results[0].shortScore, 0)
+  assert.equal(studentView(plan.next, 'HS001', '2').results[0].scores[0], 0)
   assert.equal(sessionIdentity(plan.next, { accountId: 'TK-REVIEW-GV01', role: 'TEACHER', profileId: 'GV01' }).profile.id, 'GV01')
   assert.equal(planReviewData(plan.next).next, plan.next)
 })
