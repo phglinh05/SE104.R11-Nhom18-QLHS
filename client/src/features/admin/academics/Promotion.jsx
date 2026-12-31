@@ -23,7 +23,7 @@ function NewYear({ startYear, busy, onCreate }) {
         <Input type="date" value={dates[key]} onChange={event => setDates({ ...dates, [key]: event.target.value })} /></label>)}
     </div>
     <Checkbox checked={copyClasses} onChange={event => setCopyClasses(event.target.checked)}>Sao chép tên lớp và khối từ năm học trước</Checkbox>
-    <p className={styles.muted}>Các lớp mới để trống. Admin sẽ xếp học sinh và phân công giáo viên riêng.</p>
+    <p className={styles.muted}>Nếu năm trước đã chốt, hệ thống tự xếp học sinh đủ điều kiện vào các lớp còn chỗ.</p>
     {!ordered && <Alert type="error" title="Các mốc thời gian phải theo đúng thứ tự." />}
     <div className={styles.actions}>
       <Popconfirm title={'Tạo năm học ' + yearName(startYear) + '?'} description="Kiểm tra kỹ các mốc thời gian, năm học đã tạo không sửa lại được trên web."
@@ -80,9 +80,12 @@ function PromotionList({ yearId, onChanged }) {
     setError('')
     setNotice('')
     try {
-      await request()
+      const { data } = await request()
       setPlacements({})
-      setNotice(done)
+      const result = data?.autoPlacement
+      setNotice([done, result?.placed ? 'Đã tự xếp lớp cho ' + result.placed + ' học sinh.' : '',
+        result?.pending ? 'Còn ' + result.pending + ' học sinh đủ điều kiện chưa có lớp. Kiểm tra lớp và sĩ số năm sau.' : '']
+        .filter(Boolean).join(' '))
       onChanged()
     } catch (problem) {
       setError(apiMessage(problem))
@@ -134,6 +137,7 @@ function PromotionList({ yearId, onChanged }) {
     {!view.nextYear && <NewYear key={nextStart} startYear={nextStart} busy={busy}
       onCreate={values => void send(() => http.post('/school-years', values), 'Đã tạo năm học ' + yearName(nextStart) + '. Có thể phân lớp cho học sinh.')} />}
     <section className={styles.dataSurface} aria-label="Danh sách xét lên lớp">
+      {view.nextYear && <p className={styles.muted}>Để điều chỉnh lớp đã xếp, chọn năm học {yearName(nextStart)}, mở hồ sơ học sinh và chọn Chuyển lớp.</p>}
       <AcademicToolbar actions={<>
         {yearClosed && awaitingGraduation(view.students).length > 0 && <Popconfirm title={'Xác nhận tốt nghiệp cho ' + leavers.length + ' học sinh?'}
           okText="Xác nhận" cancelText="Hủy"

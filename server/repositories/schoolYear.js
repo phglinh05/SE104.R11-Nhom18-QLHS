@@ -54,7 +54,7 @@ export function schoolYearRepository(db) {
       [startYear, ...(studentIds ?? [])])
     },
     yearGrades(yearId, studentIds) {
-      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy
+      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,d.CacDiem15Phut,d.CacDiem1Tiet
         FROM XEPLOP e JOIN LOP l ON l.MaLop=e.MaLop JOIN KHOI k ON k.MaKhoi=l.MaKhoi
         LEFT JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy AND s.TinhVaoTongKet=1
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
@@ -63,7 +63,7 @@ export function schoolYearRepository(db) {
     },
 
     studentGrades(studentId, termId) {
-      return all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy FROM CTBANGDIEMMON d
+      return all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,d.CacDiem15Phut,d.CacDiem1Tiet FROM CTBANGDIEMMON d
         JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem WHERE d.MaHocSinh=? AND d.MaHocKy=? ORDER BY b.MaMonHoc`, [studentId, termId])
     },
     removeStudentGrades(studentId, termId) {

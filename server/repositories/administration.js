@@ -101,16 +101,6 @@ export function administrationRepository(db) {
       return conditional('UPDATE TAIKHOAN SET BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?', [locked, id, version])
     },
     // User app chỉ được ghi PasswordHash, không đọc lại được.
-    async updateOwnName(actor, name) {
-      requireTransaction(db)
-      if (actor.role === 'ADMIN') {
-        await db.execute('UPDATE TAIKHOAN SET HoTenAdmin=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=?', [name, actor.accountId])
-      } else if (actor.role === 'TEACHER') {
-        await db.execute('UPDATE GIAOVIEN SET HoTen=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=?', [name, actor.profileId])
-      } else {
-        await db.execute('UPDATE HOCSINH SET HoTen=?,PhienBan=PhienBan+1 WHERE MaHocSinh=?', [name, actor.profileId])
-      }
-    },
     setPassword(id, version, hash, locked) {
       return conditional('UPDATE TAIKHOAN SET PasswordHash=?,BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?',
         [hash, locked, id, version])

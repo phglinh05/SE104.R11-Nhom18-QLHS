@@ -159,7 +159,8 @@ export function adminRoutes({ bus, requireSession }) {
   router.patch('/classes/:id/gradebook', async (req, res) => {
     const { termId, subjectId, version, entries } = body(req)
     const grades = Array.isArray(entries) ? entries.map(row => ({ studentId: row?.studentId,
-      shortScore: score(row?.shortScore ?? null), periodScore: score(row?.periodScore ?? null), finalScore: score(row?.finalScore) })) : entries
+      shortScore: score(row?.shortScore ?? null), periodScore: score(row?.periodScore ?? null), finalScore: score(row?.finalScore),
+      shortScores: row?.shortScores, periodScores: row?.periodScores })) : entries
     res.json(await bus.grades.save(req.actor, { classId: parseId(req.params.id, 'id'), termId, subjectId, version, grades }))
   })
 

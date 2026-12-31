@@ -280,6 +280,34 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       assert.equal((await rowOf(senior)).graduated, null)
       await during.schoolYear.reopenTerm(actor, second.id)
     })
+
+    await t.test('chốt năm tự xếp học sinh đạt, giữ học sinh chưa đạt và cho chuyển lớp sau đó', async () => {
+      const f2 = await makeAcademicFixture(db)
+      const admin = trustedActor({ accountId: f2.actor, role: 'ADMIN' })
+      const service = createBusinessServices(app, { clock: () => (f2.year + 1) + '-07-01' })
+      const [passed, failed] = f2.students
+      const next = f2.year + 1
+      await service.directory.saveClass(admin, { name: '11A1', levelId: levels['11'], yearId: f2.yearId })
+      await service.directory.saveClass(admin, { name: '11A2', levelId: levels['11'], yearId: f2.yearId })
+      for (const termId of [f2.termId, f2.term2]) {
+        await service.students.enroll(admin, f2.classId, termId, [passed, failed])
+        await service.grades.save(admin, { classId: f2.classId, termId, subjectId: f2.subjectId, version: 0,
+          grades: [{ studentId: passed, shortScore: '8', periodScore: '8' }, { studentId: failed, shortScore: '4', periodScore: '4' }] })
+      }
+      await service.schoolYear.closeTerm(admin, f2.termId)
+      const closed = await service.schoolYear.closeTerm(admin, f2.term2)
+      assert.deepEqual(closed.autoPlacement, { placed: 0, pending: 1 })
+      const created = await service.schoolYear.createYear(admin, { start: next + '-09-05',
+        firstEnd: (next + 1) + '-01-15', secondStart: (next + 1) + '-01-16', end: (next + 1) + '-05-31', copyClasses: true })
+      assert.deepEqual(created.autoPlacement, { placed: 1, pending: 0 })
+      const view = await service.schoolYear.promotion(admin, f2.yearId)
+      assert.equal(view.students.find(row => row.id === failed).nextClassId, null)
+      assert.equal(view.students.find(row => row.id === passed).nextClassId, view.classes.find(row => row.name === '11A1').id)
+      const target = view.classes.find(row => row.name === '11A2')
+      await service.schoolYear.transfer(admin, passed, target.id)
+      const updated = await service.schoolYear.promotion(admin, f2.yearId)
+      assert.equal(updated.students.find(row => row.id === passed).nextClassId, target.id)
+    })
   } finally {
     await Promise.all([app.end(), db.end()])
   }

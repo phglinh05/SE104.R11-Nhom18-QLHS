@@ -24,7 +24,7 @@ export function academicRepository(db) {
 
   return {
     findTerm(termId) {
-      return first(`SELECT k.MaHocKy,k.MaNamHoc,k.SoKy,k.DaChot,k.NguongMonKhiChot,k.NguongKyKhiChot,k.TinhDiemCuoiKy,n.NamBatDau
+      return first(`SELECT k.MaHocKy,k.MaNamHoc,k.SoKy,k.DaChot,k.NguongMonKhiChot,k.NguongKyKhiChot,k.TinhDiemCuoiKy,k.NhieuCotDiem,n.NamBatDau
         FROM HOCKY k JOIN NAMHOC n USING (MaNamHoc) WHERE k.MaHocKy=?`, [termId])
     },
     findClass(id) {
@@ -48,7 +48,7 @@ export function academicRepository(db) {
       return rows
     },
     async reportGrades(termId, classId, subjectId) {
-      const [rows] = await db.execute(`SELECT e.MaLop,e.MaHocSinh,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,k.TinhDiemCuoiKy
+      const [rows] = await db.execute(`SELECT e.MaLop,e.MaHocSinh,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,d.CacDiem15Phut,d.CacDiem1Tiet,k.TinhDiemCuoiKy,k.NhieuCotDiem
         FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
         JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
@@ -123,7 +123,7 @@ export function academicRepository(db) {
       return rows
     },
     async gradebook(classId, termId, subjectId) {
-      const [rows] = await db.execute(`SELECT e.MaHocSinh,h.HoTen,b.MaBangDiem,b.PhienBan,g.Diem15Phut,g.Diem1Tiet,g.DiemCuoiKy,k.TinhDiemCuoiKy
+      const [rows] = await db.execute(`SELECT e.MaHocSinh,h.HoTen,b.MaBangDiem,b.PhienBan,g.Diem15Phut,g.Diem1Tiet,g.DiemCuoiKy,g.CacDiem15Phut,g.CacDiem1Tiet,k.TinhDiemCuoiKy,k.NhieuCotDiem
         FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=?
         LEFT JOIN CTBANGDIEMMON g ON g.MaBangDiem=b.MaBangDiem AND g.MaHocSinh=e.MaHocSinh
@@ -133,7 +133,7 @@ export function academicRepository(db) {
     async results(studentId, termId, subjectIds) {
       if (subjectIds?.length === 0) return []
       const filter = subjectIds ? ' AND s.MaMonHoc IN (' + subjectIds.map(() => '?').join(',') + ')' : ''
-      const [rows] = await db.execute(`SELECT s.MaMonHoc,m.TenMonHoc,e.MaLop,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,k.TinhDiemCuoiKy
+      const [rows] = await db.execute(`SELECT s.MaMonHoc,m.TenMonHoc,e.MaLop,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy,d.CacDiem15Phut,d.CacDiem1Tiet,k.TinhDiemCuoiKy,k.NhieuCotDiem
         FROM MONHOCKY s JOIN MONHOC m ON m.MaMonHoc=s.MaMonHoc JOIN HOCKY k ON k.MaHocKy=s.MaHocKy
         LEFT JOIN XEPLOP e ON e.MaHocSinh=? AND e.MaHocKy=s.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=s.MaHocKy AND b.MaMonHoc=s.MaMonHoc
@@ -181,13 +181,14 @@ export function academicRepository(db) {
         [gradebookId, version])
       if (result.affectedRows !== 1) throw conflict('Gradebook version changed')
     },
-    async writeGrade({ gradebookId, studentId, termId, classId, shortScore, periodScore, finalScore = null }) {
+    async writeGrade({ gradebookId, studentId, termId, classId, shortScore, periodScore, finalScore = null, shortScores = null, periodScores = null }) {
       requireTransaction(db)
-      await db.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop,Diem15Phut,Diem1Tiet,DiemCuoiKy)
-        VALUES (?,?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE
+      await db.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop,Diem15Phut,Diem1Tiet,DiemCuoiKy,CacDiem15Phut,CacDiem1Tiet)
+        VALUES (?,?,?,?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE
         MaLop=incoming.MaLop, MaHocKy=incoming.MaHocKy,
-        Diem15Phut=incoming.Diem15Phut, Diem1Tiet=incoming.Diem1Tiet, DiemCuoiKy=incoming.DiemCuoiKy`,
-      [gradebookId, studentId, termId, classId, scoreDecimal(shortScore), scoreDecimal(periodScore), scoreDecimal(finalScore)])
+        Diem15Phut=incoming.Diem15Phut, Diem1Tiet=incoming.Diem1Tiet, DiemCuoiKy=incoming.DiemCuoiKy, CacDiem15Phut=incoming.CacDiem15Phut, CacDiem1Tiet=incoming.CacDiem1Tiet`,
+      [gradebookId, studentId, termId, classId, scoreDecimal(shortScore), scoreDecimal(periodScore), scoreDecimal(finalScore),
+        shortScores && JSON.stringify(shortScores), periodScores && JSON.stringify(periodScores)])
     },
   }
 }

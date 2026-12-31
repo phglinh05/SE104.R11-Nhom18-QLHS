@@ -46,7 +46,6 @@ function WorkspaceLayout({ role, onLogout, identity, server, onPasswordChanged }
     accountLabel={identity.principal.name} outletContext={identity}
     onAccountSettings={server.user ? () => setSettingsOpen(true) : undefined} />
     {settingsOpen && server.user && <AccountSettings user={server.user} onClose={() => setSettingsOpen(false)}
-      onSaved={() => { setSettingsOpen(false); server.retry(); message.success('Đã lưu thông tin tài khoản.') }}
       onLogout={onPasswordChanged} />}
   </>
 }

@@ -1,41 +1,35 @@
 import { useState } from 'react'
-import { Alert, Button, Form, Input, Modal } from 'antd'
+import { Alert, Button, Descriptions, Form, Input, Modal } from 'antd'
 import { apiMessage, http } from '../../api/http.js'
 
-export default function AccountSettings({ user, onClose, onSaved, onLogout }) {
-  const [pending, setPending] = useState('')
+export default function AccountSettings({ user, onClose, onLogout }) {
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
-  async function submit(kind, request, success) {
+  async function changePassword({ currentPassword, newPassword }) {
     if (pending) return
-    setPending(kind)
+    setPending(true)
     setError('')
     try {
-      await request()
-      success()
+      await http.post('/auth/me/password', { currentPassword, newPassword })
+      onLogout()
     } catch (issue) {
       setError(apiMessage(issue))
     } finally {
-      setPending('')
+      setPending(false)
     }
   }
 
   return <Modal open title="Tài khoản cá nhân" footer={null} onCancel={() => !pending && onClose()}
     closable={!pending} keyboard={!pending} mask={{ closable: !pending }}>
     {error && <Alert type="error" showIcon title={error} />}
-    <Form layout="vertical" disabled={Boolean(pending)} initialValues={{ name: user.name }}
-      onFinish={({ name }) => submit('profile', () => http.patch('/auth/me', { name }), onSaved)}>
-      <Form.Item label="Tên đăng nhập"><Input readOnly value={user.username} /></Form.Item>
-      <Form.Item label="Email tài khoản"><Input readOnly value={user.email} /></Form.Item>
-      <Form.Item label="Họ và tên" name="name" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên.' }]}>
-        <Input maxLength={100} autoComplete="name" />
-      </Form.Item>
-      <Button type="primary" htmlType="submit" loading={pending === 'profile'}>Lưu thông tin</Button>
-    </Form>
-    <h3>Đổi mật khẩu</h3>
-    <Form layout="vertical" disabled={Boolean(pending)}
-      onFinish={({ currentPassword, newPassword }) => submit('password',
-        () => http.post('/auth/me/password', { currentPassword, newPassword }), onLogout)}>
+    <Descriptions column={1} size="small" items={[
+      { key: 'name', label: 'Họ và tên', children: user.name || '—' },
+      { key: 'username', label: 'Tên đăng nhập', children: user.username || '—' },
+      { key: 'email', label: 'Email tài khoản', children: user.email || '—' },
+    ]} />
+    <Form layout="vertical" disabled={pending} onFinish={changePassword}>
+      <h3>Đổi mật khẩu</h3>
       <Form.Item label="Mật khẩu hiện tại" name="currentPassword" rules={[{ required: true, message: 'Nhập mật khẩu hiện tại.' }]}>
         <Input.Password autoComplete="current-password" />
       </Form.Item>
@@ -47,7 +41,7 @@ export default function AccountSettings({ user, onClose, onSaved, onLogout }) {
           ? Promise.resolve() : Promise.reject(new Error('Mật khẩu xác nhận chưa khớp.')) })]}>
         <Input.Password autoComplete="new-password" />
       </Form.Item>
-      <Button type="primary" htmlType="submit" loading={pending === 'password'}>Đổi mật khẩu và đăng nhập lại</Button>
+      <Button type="primary" htmlType="submit" loading={pending}>Đổi mật khẩu và đăng nhập lại</Button>
     </Form>
   </Modal>
 }

@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { createHash, randomUUID } from 'node:crypto'
-import { allRoles, BusinessError, fail, id, object, required, text, trustedActor } from './foundation.js'
+import { allRoles, BusinessError, fail, id, object, required, trustedActor } from './foundation.js'
 
 // Xác thực bằng JWT. Mỗi request đọc lại tài khoản nên khóa tài khoản là phiên hết hiệu lực ngay.
 // Đăng xuất chỉ thu hồi token trong bộ nhớ, restart server thì token cũ vẫn dùng được tới khi hết hạn.
@@ -88,16 +88,6 @@ export function createAuthServices({ credentials, run, secret, now = Date.now })
     logout(session) {
       pruneRevoked()
       revoked.set(session.jti, session.exp)
-    },
-
-    updateMe(actor, input) {
-      return run(actor, allRoles, async ({ admin, audit }) => {
-        const { name: rawName } = object(input)
-        const name = text(rawName, 100, 'name')
-        await admin.updateOwnName(actor, name)
-        await audit({ resource: 'account', resourceId: actor.accountId, action: 'update' })
-        return { name }
-      }, { write: true })
     },
 
     changePassword(actor, input) {

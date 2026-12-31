@@ -17,9 +17,6 @@ export function authRoutes({ auth, requireSession }) {
   router.get('/me', requireSession, async (req, res) => {
     res.json({ user: await auth.me(req.actor) })
   })
-  router.patch('/me', requireSession, async (req, res) => {
-    res.json(await auth.updateMe(req.actor, req.body))
-  })
   router.post('/me/password', requireSession, async (req, res) => {
     await auth.changePassword(req.actor, req.body)
     res.status(204).end()

@@ -83,7 +83,7 @@ export function adminDirectoryServices(run, clock = today) {
         return {
           years: (await directory.years()).map(row => ({ id: row.MaNamHoc, startYear: row.NamBatDau })),
           year: { id: year.MaNamHoc, startYear: year.NamBatDau, start: year.NgayBatDau, end: year.NgayKetThuc },
-          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, finalRequired: Boolean(row.TinhDiemCuoiKy), start: row.NgayBatDau, end: row.NgayKetThuc,
+          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, finalRequired: Boolean(row.TinhDiemCuoiKy), multiScores: Boolean(row.TinhDiemCuoiKy && row.NhieuCotDiem), start: row.NgayBatDau, end: row.NgayKetThuc,
             closed: Boolean(row.DaChot), subjectPass: row.NguongMonKhiChot, semesterPass: row.NguongKyKhiChot })),
           currentTermId: current?.MaHocKy ?? null,
           levels: (await directory.levels()).map(row => ({ id: row.MaKhoi, name: row.TenKhoi })),
@@ -109,7 +109,7 @@ export function adminDirectoryServices(run, clock = today) {
           gradebooks: (await directory.gradebooks(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
             subjectId: row.MaMonHoc, version: row.PhienBan })),
           grades: (await directory.grades(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
-            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet, finalScore: row.DiemCuoiKy })),
+            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet, finalScore: row.DiemCuoiKy, shortScores: row.CacDiem15Phut, periodScores: row.CacDiem1Tiet })),
           accounts: (await directory.accounts()).map(row => ({ id: row.MaTaiKhoan, username: row.TenDangNhap,
             email: row.Email, role: row.VaiTro, adminName: row.HoTenAdmin, studentId: row.MaHocSinh,
             teacherId: row.MaGiaoVien, locked: Boolean(row.BiKhoa), version: row.PhienBan })),

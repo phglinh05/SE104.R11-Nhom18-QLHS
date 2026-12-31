@@ -74,4 +74,4 @@ Chạy `npm.cmd run dev --prefix client` trên Windows rồi mở `http://localh
 
 `LoginForm` gửi thông tin đăng nhập đến API xác thực. Mục Quên mật khẩu hiển thị email hỗ trợ của quản trị viên. Modal chỉ có giao diện đăng nhập. Xem bố cục, responsive và motion trong [UI Guidelines](UI_GUIDELINES.md#authentication-modal).
 
-Khi đăng nhập thật, bấm tên tài khoản ở cuối Sidebar để mở `AccountSettings`. Cả ba vai trò có thể sửa họ tên và đổi mật khẩu bằng mật khẩu hiện tại. Với Giáo viên và Học sinh, họ tên được lưu vào hồ sơ liên kết. Đổi mật khẩu thành công yêu cầu đăng nhập lại. Email tài khoản mới được tạo từ tên đăng nhập với đuôi `@tssis.edu.vn`.
+Khi đăng nhập thật, bấm tên tài khoản ở cuối Sidebar để mở `AccountSettings`. Họ tên, tên đăng nhập và email hiển thị chỉ đọc. Cả ba vai trò có thể đổi mật khẩu bằng mật khẩu hiện tại và phải đăng nhập lại sau khi đổi thành công. Chỉ Admin cập nhật hồ sơ và thông tin tài khoản trong khu vực quản trị. Email tài khoản mới được tạo từ tên đăng nhập với đuôi `@tssis.edu.vn`.

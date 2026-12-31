@@ -137,6 +137,10 @@ test('đăng nhập đúng 3 vai trò, /me, đăng xuất thu hồi phiên, khô
     const teacherToken = await login('review.gv01')
     assert.deepEqual((await call('/auth/me', { token: teacherToken })).body.user.profileId, 2)
     assert.equal((await call('/dashboard', { token: teacherToken })).status, 403)
+    for (const token of [adminToken, teacherToken, ok.body.token]) {
+      assert.equal((await call('/auth/me', { token, method: 'PATCH',
+        body: { name: 'Changed name', username: 'changed', email: 'changed@example.test' } })).status, 404)
+    }
 
     assert.equal((await call('/auth/logout', { method: 'POST', token: ok.body.token })).status, 204)
     const after = await call('/auth/me', { token: ok.body.token })
