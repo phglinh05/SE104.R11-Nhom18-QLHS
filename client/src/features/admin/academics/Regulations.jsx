@@ -58,14 +58,14 @@ export function Regulations({ data, save }) {
         <div className={styles.fields}>{field('capacity')}</div>
         {exceeding.length > 0 && <Alert type={blocked ? 'error' : 'warning'} title={'Vượt giới hạn: ' + exceeding.map(group => group.name).join(', ')}
           description={blocked ? 'Không lưu được. Chuyển bớt học sinh sang lớp khác hoặc nhập sĩ số lớn hơn.' : 'Danh sách học sinh hiện có được giữ lại.'} />}
-        <div className={shared.actions}>
+        <div className={shared.actions + ' ' + styles.classActions}>
           <AcademicLink to="classes">Xem danh sách lớp</AcademicLink>
           <Button onClick={() => beginClass('')}>Thêm lớp</Button>
           <SelectField label="Chỉnh sửa lớp" value={classDraft?.id ?? ''} onChange={event => {
             if (event.target.value) beginClass(event.target.value)
           }}><option value="">Chọn lớp</option>{data.classes.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}</SelectField>
         </div>
-        {classDraft && <form className={styles.fields} onSubmit={async event => {
+        {classDraft && <form className={styles.classForm} onSubmit={async event => {
           event.preventDefault()
           const id = classDraft.id || newId('LOP')
           if (await submit(current => saveClassDefinition(current, { ...classDraft, id }))) {
@@ -78,7 +78,7 @@ export function Regulations({ data, save }) {
           <SelectField label="Khối" value={classDraft.level} onChange={event => setClassDraft({ ...classDraft, level: event.target.value })}>
             {gradeLevels.map(level => <option key={level}>{level}</option>)}
           </SelectField>
-          <div className={shared.actions}><Button htmlType="submit" loading={saving} disabled={!classDirty}>Lưu thông tin lớp</Button>
+          <div className={shared.actions + ' ' + styles.classFormActions}><Button type="primary" htmlType="submit" loading={saving} disabled={!classDirty}>Lưu thông tin lớp</Button>
             <Button onClick={() => setClassDraft(null)}>Hủy</Button></div>
         </form>}
       </Section>
@@ -89,7 +89,8 @@ export function Regulations({ data, save }) {
       </Section>
       <Section title="Đánh giá kết quả học tập">
         <div className={styles.fields}>{field('subjectPass')}{field('semesterPass')}</div>
-        <p>TB môn = (Điểm 15 phút + 2 × Điểm 1 tiết) / 3.</p>
+        <p>TB môn = (Điểm 15 phút + 2 × Điểm 1 tiết + 3 × Điểm cuối kỳ) / 6.</p>
+        <p>Học kỳ đã chốt trước khi đổi công thức giữ cách tính cũ. Học kỳ áp dụng công thức mới cần đủ cả ba điểm.</p>
         <p>TB học kỳ là trung bình cộng TB môn của các môn áp dụng khi đã đủ điểm.</p>
         <p>TB được làm tròn 2 chữ số thập phân, xét đạt theo số đã làm tròn. Học kỳ đã chốt giữ điểm đạt tại lúc chốt.</p>
       </Section>

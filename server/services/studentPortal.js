@@ -33,6 +33,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
     name: row.TenMonHoc,
     shortScore: toNumber(row.Diem15Phut),
     periodScore: toNumber(row.Diem1Tiet),
+    finalScore: toNumber(row.DiemCuoiKy),
     average: rounded(averages[index]),
     status: provisionalStatus(averages[index], policy),
   }))
@@ -40,7 +41,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
   const counts = { passed: 0, failed: 0, missing: 0 }
   for (const subject of subjects) counts[subject.status]++
   return {
-    term: { id: term.MaHocKy, number: term.SoKy, yearStart: term.NamBatDau, closed: Boolean(term.DaChot) },
+    term: { id: term.MaHocKy, number: term.SoKy, finalRequired: Boolean(term.TinhDiemCuoiKy), yearStart: term.NamBatDau, closed: Boolean(term.DaChot) },
     policy: { subjectPass: Number(policy.subjectPass), semesterPass: Number(policy.semesterPass) },
     subjects,
     counts,
@@ -52,7 +53,7 @@ function progressOf(results) {
   return {
     total: results.subjects.length,
     complete: results.subjects.filter(subject => subject.average !== null).length,
-    entered: results.subjects.filter(subject => subject.shortScore !== null || subject.periodScore !== null).length,
+    entered: results.subjects.filter(subject => subject.shortScore !== null || subject.periodScore !== null || subject.finalScore !== null).length,
   }
 }
 

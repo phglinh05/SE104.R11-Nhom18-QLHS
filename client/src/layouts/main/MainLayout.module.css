@@ -194,6 +194,16 @@
   color: var(--color-light-navy);
 }
 .accountDetails { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.accountSettings {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.accountSettings:hover strong { text-decoration: underline; }
 .accountDetails strong, .accountDetails small { display: block; }
 .accountDetails strong { font-weight: var(--font-weight-medium); }
 .accountDetails small { color: var(--sidebar-label); font-size: var(--font-size-caption); }

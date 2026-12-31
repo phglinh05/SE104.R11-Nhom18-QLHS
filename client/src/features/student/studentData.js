@@ -15,7 +15,7 @@ export function studentView(data, studentId, term) {
     const average = subjectAverage(pair)
     const status = average == null ? 'missing' : reaches(average, policy.subjectPass) ? 'pass' : 'fail'
     counts[status]++
-    return { id: subject.id, name: subject.name, shortScore: pair?.[0], periodScore: pair?.[1], average, status }
+    return { id: subject.id, name: subject.name, shortScore: pair?.[0], periodScore: pair?.[1], finalScore: pair?.[2], average, status }
   })
   const teaching = group ? results.flatMap(subject => {
     const teacher = find(data.teachers, data.assignments[slotKey(group.id, subject.id, term)])

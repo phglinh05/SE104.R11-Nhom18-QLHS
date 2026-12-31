@@ -83,7 +83,7 @@ export function adminDirectoryServices(run, clock = today) {
         return {
           years: (await directory.years()).map(row => ({ id: row.MaNamHoc, startYear: row.NamBatDau })),
           year: { id: year.MaNamHoc, startYear: year.NamBatDau, start: year.NgayBatDau, end: year.NgayKetThuc },
-          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, start: row.NgayBatDau, end: row.NgayKetThuc,
+          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, finalRequired: Boolean(row.TinhDiemCuoiKy), start: row.NgayBatDau, end: row.NgayKetThuc,
             closed: Boolean(row.DaChot), subjectPass: row.NguongMonKhiChot, semesterPass: row.NguongKyKhiChot })),
           currentTermId: current?.MaHocKy ?? null,
           levels: (await directory.levels()).map(row => ({ id: row.MaKhoi, name: row.TenKhoi })),
@@ -109,7 +109,7 @@ export function adminDirectoryServices(run, clock = today) {
           gradebooks: (await directory.gradebooks(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
             subjectId: row.MaMonHoc, version: row.PhienBan })),
           grades: (await directory.grades(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
-            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet })),
+            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet, finalScore: row.DiemCuoiKy })),
           accounts: (await directory.accounts()).map(row => ({ id: row.MaTaiKhoan, username: row.TenDangNhap,
             email: row.Email, role: row.VaiTro, adminName: row.HoTenAdmin, studentId: row.MaHocSinh,
             teacherId: row.MaGiaoVien, locked: Boolean(row.BiKhoa), version: row.PhienBan })),
@@ -161,18 +161,27 @@ export function adminDirectoryServices(run, clock = today) {
     },
 
     updateAccount(actor, accountId, input) {
-      return run(actor, adminOnly, async ({ db, admin, academic, audit }) => {
+      return run(actor, adminOnly, async ({ db, admin, audit }) => {
         object(input)
+        if (Object.keys(input).some(key => !['username', 'name', 'email', 'version'].includes(key))) {
+          fail('INVALID_INPUT', 'Account role and profile are fixed after creation')
+        }
         const target = required(await admin.findAccountById(id(accountId), true), 'Account not found')
         const username = text(input.username, 64, 'username')
-        if (/\s/u.test(username)) fail('INVALID_INPUT', 'Invalid username')
+        const managedEmail = target.Email?.endsWith('@tssis.edu.vn')
+        if (/\s/u.test(username) || (managedEmail && !/^[a-z0-9][a-z0-9._-]*$/i.test(username))) {
+          fail('INVALID_INPUT', 'Invalid username')
+        }
         let address = target.Email
         let adminName = target.HoTenAdmin
         if (target.VaiTro === 'ADMIN') {
           adminName = text(input.name, 100, 'admin name')
-          address = email(input.email)
-        } else if (target.VaiTro === 'TEACHER') address = required(await admin.findTeacher(target.MaGiaoVien), 'Teacher not found').Email
-        else address = required(await academic.findStudent(target.MaHocSinh), 'Student not found').Email
+          if (!managedEmail) address = email(input.email)
+        }
+        if (managedEmail) {
+          address = input.email === undefined ? target.Email : email(input.email).toLowerCase()
+          if (!/^[a-z0-9][a-z0-9._-]*@tssis\.edu\.vn$/i.test(address)) fail('INVALID_INPUT', 'Invalid account email')
+        }
         await adminDirectoryRepository(db).updateAccount({ id: target.MaTaiKhoan, version: id(input.version, 'version'),
           username, adminName, email: address })
         await audit({ resource: 'account', resourceId: target.MaTaiKhoan, action: 'update' })

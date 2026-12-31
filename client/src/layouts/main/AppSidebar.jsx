@@ -6,7 +6,7 @@ import navigation from '../../styles/navigation.module.css'
 import styles from './MainLayout.module.css'
 
 export function AppSidebar({ groups, label, id, collapsed, activeMenu, menu,
-  secondaryId, expandedMenu, onToggleModule, onCollapse, accountName, roleLabel, onLogout }) {
+  secondaryId, expandedMenu, onToggleModule, onCollapse, accountName, roleLabel, onLogout, onAccountSettings }) {
   return (
     <aside id={id} inert={collapsed} className={`${styles.sidebar} ${navigation.onDark}`}>
       <div className={styles.sidebarInner}>
@@ -49,7 +49,10 @@ export function AppSidebar({ groups, label, id, collapsed, activeMenu, menu,
           <span className={styles.accountAvatar} aria-hidden="true">
             <OutlineIcon path="M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2" size={16} />
           </span>
-          <div className={styles.accountDetails}><strong>{accountName}</strong><small>{roleLabel}</small></div>
+          {onAccountSettings ?
+            <button type="button" className={`${styles.accountDetails} ${styles.accountSettings}`} onClick={onAccountSettings}
+              aria-label="Chỉnh sửa tài khoản cá nhân"><strong>{accountName}</strong><small>{roleLabel}</small></button> :
+            <div className={styles.accountDetails}><strong>{accountName}</strong><small>{roleLabel}</small></div>}
           {onLogout && <Tooltip title="Đăng xuất" placement="right" trigger={['hover', 'focus']}>
             <button type="button" className={`${styles.logout} ${navigation.item}`} onClick={onLogout} aria-label="Đăng xuất">
               <OutlineIcon path="M11 4H5v16h6 M10 12h11 m-4-4 4 4-4 4" size={18} />

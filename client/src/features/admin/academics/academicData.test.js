@@ -41,9 +41,10 @@ test('account administration validates identity, role, and last administrator', 
   }
   assert.throws(() => saveAccount(seed, { ...teacher, profileId: student.profileId }, 'ADMIN'), /hồ sơ/)
   assert.throws(() => setAccountLocked(seed, admin.id, true, 'ADMIN'), /ít nhất/)
-  assert.throws(() => saveAccount(seed, { ...student, id: admin.id }, 'ADMIN'), /ít nhất/)
+  assert.throws(() => saveAccount(seed, { ...student, id: admin.id }, 'ADMIN'), /đổi vai trò/)
   const withTeacher = saveAccount(seed, teacher, 'ADMIN')
   const linked = saveAccount(withTeacher, student, 'ADMIN')
+  assert.throws(() => saveAccount(linked, { ...teacher, profileId: seed.teachers[1].id }, 'ADMIN'), /hồ sơ liên kết/)
   assert.equal(accountIdentity(linked, teacher).name, seed.teachers[0].name)
   assert.equal(accountIdentity(linked, student).name, seed.students[0].name)
   assert.throws(() => saveAccount(withTeacher, { ...student, username: 'GIAOVIEN' }, 'ADMIN'), /tồn tại/)

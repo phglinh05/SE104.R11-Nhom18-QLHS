@@ -19,6 +19,7 @@ export function toTeacherData(dto, term) {
   for (const row of view.teaching) know(row.teacherId, row.teacher)
   return {
     closed: Boolean(view.closed),
+    finalTerms: view.finalRequired ? [term] : [],
     closedTerms: view.closed ? [term] : [],
     regulations: { subjectPass: Number((view.policy ?? dto.policy).subjectPass), semesterPass: Number((view.policy ?? dto.policy).semesterPass) },
     classes: view.classes.map(row => ({ id: classId(row.id), name: row.name, level: row.level, active: row.active,
@@ -28,7 +29,7 @@ export function toTeacherData(dto, term) {
     // active: còn nhập điểm được; counted: có tính vào TB học kỳ (theo MONHOCKY, giống BUS)
     subjects: view.subjects.map(row => ({ id: subjectId(row.id), name: row.name, active: row.active && row.counted, counted: row.counted })),
     marks: Object.fromEntries(view.grades.map(row => [markKey(feId('student', row.studentId), subjectId(row.subjectId), term),
-      [number(row.shortScore), number(row.periodScore)]])),
+      [number(row.shortScore), number(row.periodScore), ...(view.finalRequired ? [number(row.finalScore)] : [])]])),
     assignments: Object.fromEntries(view.teaching.map(row => [slotKey(classId(row.classId), subjectId(row.subjectId), term),
       feId('teacher', row.teacherId)])),
     // Quyền Admin cấp thêm ngoài phân công
@@ -49,7 +50,7 @@ export function gradeRequests(dto, term, before, after) {
   const boards = new Map()
   for (const [key, pair] of Object.entries(after.marks)) {
     const old = before.marks[key] ?? [null, null]
-    if (old[0] === pair[0] && old[1] === pair[1]) continue
+    if (old[0] === pair[0] && old[1] === pair[1] && (old[2] ?? null) === (pair[2] ?? null)) continue
     const [studentKey, subjectKey] = key.split('/')
     const student = view.students.find(row => feId('student', row.id) === studentKey)
     const subject = view.subjects.find(row => feId('subject', row.id) === subjectKey)
@@ -60,8 +61,8 @@ export function gradeRequests(dto, term, before, after) {
       boards.set(id, { url: '/classes/' + student.classId + '/gradebook',
         body: { termId: view.id, subjectId: subject.id, version, entries: [] } })
     }
-    const [shortScore, periodScore] = pair.map(value => (value == null ? null : String(value)))
-    boards.get(id).body.entries.push({ studentId: student.id, shortScore, periodScore })
+    const [shortScore, periodScore, finalScore] = pair.map(value => (value == null ? null : String(value)))
+    boards.get(id).body.entries.push({ studentId: student.id, shortScore, periodScore, ...(view.finalRequired ? { finalScore } : {}) })
   }
   return [...boards.values()]
 }

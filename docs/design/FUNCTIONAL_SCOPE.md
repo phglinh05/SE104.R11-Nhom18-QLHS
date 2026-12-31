@@ -9,11 +9,11 @@ Phase 08.0 ghi nhận quyết định đã duyệt cho đề tài **Quản lý h
 | YC1 – Tiếp nhận học sinh | BM1 | Nhập, kiểm tra độ tuổi và lưu hồ sơ. Hỗ trợ in hoặc lưu PDF |
 | YC2 – Lập danh sách lớp | BM2 | Chọn lớp, xếp học sinh, kiểm tra sĩ số tối đa và lưu. In nằm ngoài phạm vi |
 | YC3 – Tra cứu học sinh | BM3 | Tra theo họ tên hoặc lớp. Hiện họ tên, lớp, điểm trung bình học kỳ I và II và trạng thái chưa đủ điểm |
-| YC4 – Nhận bảng điểm môn | BM4 | Chọn lớp, môn và học kỳ. Nhập điểm 15 phút, điểm 1 tiết trong khoảng 0–10 và hiển thị điểm trung bình môn. Điểm chưa nhập giữ trạng thái trống |
+| YC4 – Nhận bảng điểm môn | BM4 | Chọn lớp, môn và học kỳ. Nhập điểm 15 phút, điểm 1 tiết và điểm cuối kỳ trong khoảng 0–10 đối với kỳ dùng công thức mới. Học kỳ dùng công thức cũ hiển thị hai cột. Điểm chưa nhập giữ trạng thái trống |
 | YC5 – Lập báo cáo tổng kết | BM5.1, BM5.2 | Tổng kết môn và học kỳ. Lưu, xem lại, in hoặc lưu PDF. Lập mới giữ nguyên các bản đã lưu |
 | YC6 – Thay đổi quy định | Quy định hiện hành | Tuổi, sĩ số và lớp học, môn học, điểm đạt môn và điểm đạt học kỳ |
 
-Giữ các biểu mẫu, quy định, công thức điểm và cơ chế lưu đã thống nhất. Công thức điểm trung bình môn ghi trong `seed.sql` là `(Diem15Phut + 2 * Diem1Tiet) / 3`. Giữ quy tắc xử lý thiếu điểm và lưu báo cáo theo báo cáo đồ án.
+Học kỳ áp dụng công thức mới tính trung bình môn theo `(Diem15Phut + 2 * Diem1Tiet + 3 * DiemCuoiKy) / 6` khi đủ ba điểm. Học kỳ đã chốt trước khi cập nhật giữ công thức hai cột trong `seed.sql`. Báo cáo đã lưu giữ nguyên dữ liệu tại thời điểm lập.
 
 **Phạm vi sản phẩm từ Phase 10.2.** Dòng YC3 ở trên ghi lại nội dung báo cáo đồ án. Sản phẩm bỏ màn hình và biểu mẫu BM3 độc lập. Tìm theo mã, họ tên và lớp được gộp vào Hồ sơ học sinh. Kết quả học tập xem trong hồ sơ cá nhân, theo học kỳ.
 

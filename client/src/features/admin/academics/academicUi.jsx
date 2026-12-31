@@ -20,8 +20,8 @@ export function Heading({ title, children, actions, record = false }) {
   </header>
 }
 
-export function AcademicToolbar({ children, actions }) {
-  return <div className={styles.dataToolbar}>
+export function AcademicToolbar({ children, actions, align = 'bottom' }) {
+  return <div className={align === 'center' ? `${styles.dataToolbar} ${styles.centeredToolbar}` : styles.dataToolbar}>
     <div className={styles.toolbar}>{children}</div>
     {actions && <div className={styles.actions}>{actions}</div>}
   </div>

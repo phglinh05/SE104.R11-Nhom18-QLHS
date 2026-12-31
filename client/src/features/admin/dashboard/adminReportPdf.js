@@ -9,6 +9,28 @@ const navy = '#102a46'
 const rowsPerPage = 17
 
 export async function createReportDocument(report) {
+  const date = (report.createdAt ?? report.date).slice(0, 10).split('-').reverse().join('/')
+  return renderDocument({
+    title: report.documentTitle ?? reportTitle(report),
+    context: [report.subjectName, semesterLabel(Number(report.term ?? report.semester)), 'Ngày lập ' + date].filter(Boolean).join(' · '),
+    scope: report.scopeLabel ?? (report.level ? 'Khối ' + report.level : 'Toàn trường'),
+    columns: reportColumns, rows: reportTableRows(report),
+    missing: missingReportScores(report),
+  })
+}
+
+export function createClassRosterDocument({ name, students, term, year }) {
+  return renderDocument({
+    title: 'Danh sách lớp ' + name,
+    context: [term && semesterLabel(Number(term)), year && 'Năm học ' + year].filter(Boolean).join(' · '),
+    scope: 'Sĩ số: ' + students.length,
+    columns: ['STT', 'Mã học sinh', 'Họ và tên'],
+    rows: students.map((student, index) => [index + 1, student.id, student.name]),
+    roster: true,
+  })
+}
+
+async function renderDocument({ title, context, scope, columns, rows, missing, roster }) {
   const emblem = new Image()
   emblem.src = brandAsset(brand.emblem)
   await Promise.all([
@@ -31,14 +53,10 @@ export async function createReportDocument(report) {
     else ctx.fillText(String(value), x, y)
   }
 
-  const rows = reportTableRows(report)
   const pages = Math.max(1, Math.ceil(rows.length / rowsPerPage))
   const previews = []
   const left = 44
   const right = pdfWidth - left
-  const missing = missingReportScores(report)
-  const date = (report.createdAt ?? report.date).slice(0, 10).split('-').reverse().join('/')
-  const context = [report.subjectName, semesterLabel(Number(report.term ?? report.semester)), 'Ngày lập ' + date].filter(Boolean).join(' · ')
 
   for (let page = 0; page < pages; page++) {
     ctx.fillStyle = '#fff'
@@ -48,22 +66,24 @@ export async function createReportDocument(report) {
     text(productName, right, 54, 13, 600, navy, 'right')
     ctx.fillStyle = '#d8b56d'
     ctx.fillRect(left, 69, right - left, 1)
-    text(report.documentTitle ?? reportTitle(report), left, 108, 26, 600, navy)
+    text(title, left, 108, 26, 600, navy, 'left', right - left)
     text(context, left, 134, 12, 400, ink, 'left', right - left)
-    text(report.scopeLabel ?? (report.level ? 'Khối ' + report.level : 'Toàn trường'), left, 153)
-    const positions = [left + 10, left + 72, left + 260, left + 380, right - 10]
+    text(scope, left, 153)
+    const positions = roster ? [left + 10, left + 66, left + 174] : [left + 10, left + 72, left + 260, left + 380, right - 10]
     const baseline = 193
     const rowHeight = 29
     ctx.fillStyle = '#e8eff6'
     ctx.fillRect(left, baseline - 19, right - left, rowHeight)
-    reportColumns.forEach((value, i) => text(value, positions[i], baseline, 12, 600, navy, i < 2 ? 'left' : 'right'))
+    columns.forEach((value, i) => text(value, positions[i], baseline, 12, 600, navy, roster || i < 2 ? 'left' : 'right'))
     rows.slice(page * rowsPerPage, (page + 1) * rowsPerPage).forEach((row, i) => {
       const y = baseline + (i + 1) * rowHeight
       ctx.fillStyle = '#e4e7ec'
       ctx.fillRect(left, y - 19, right - left, 1)
-      row.forEach((value, col) => text(value, positions[col], y, 12, 400, ink, col < 2 ? 'left' : 'right', col === 1 ? 145 : undefined))
+      row.forEach((value, col) => text(value, positions[col], y, 12, 400, ink, roster || col < 2 ? 'left' : 'right',
+        roster ? [48, 100, right - positions[2] - 10][col] : col === 1 ? 145 : undefined))
     })
-    text('Tỉ lệ đạt tính trên sĩ số từng lớp.', left, 731, 11)
+    if (!roster) text('Tỉ lệ đạt tính trên sĩ số từng lớp.', left, 731, 11)
+    if (roster && !rows.length) text('Chưa có học sinh trong lớp.', left + 10, 225)
     if (missing) text(missing + ' lượt học sinh chưa đủ điểm trong phạm vi báo cáo.', left, 750, 11)
     text((page + 1) + ' / ' + pages, right, pdfHeight - 44, 10, 400, '#667085', 'right')
     const preview = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96))

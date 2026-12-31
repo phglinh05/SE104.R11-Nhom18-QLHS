@@ -75,10 +75,14 @@ const messages = {
 }
 
 const details = {
+  'Account role and profile are fixed after creation': 'Không thể đổi vai trò hoặc hồ sơ liên kết của tài khoản đã cấp.',
+  'Invalid password': 'Mật khẩu mới phải khác mật khẩu hiện tại, dài ít nhất 8 ký tự và tối đa 72 byte.',
+  'Current password is incorrect': 'Mật khẩu hiện tại không đúng.',
   'Admission age is outside current regulations': 'Tuổi học sinh nằm ngoài quy định tiếp nhận.',
   'Class capacity exceeded': 'Vượt sĩ số tối đa của lớp.',
   'Minimum age exceeds maximum age': 'Tuổi tối thiểu lớn hơn tuổi tối đa.',
-  'Student identity already exists': 'Đã có học sinh trùng họ tên, ngày sinh và giới tính.',
+  'Student identity already exists': 'Đã có học sinh trùng họ tên và ngày sinh.',
+  'Invalid admission year': 'Năm vào trường không hợp lệ.',
   'Cannot disable last active administrator': 'Phải giữ ít nhất một tài khoản quản trị đang hoạt động.',
   'Student already enrolled in another class this term': 'Học sinh đã được xếp vào lớp khác trong học kỳ này.',
   'Role and profile do not match': 'Vai trò và hồ sơ liên kết không khớp.',

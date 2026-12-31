@@ -1,3 +1,5 @@
+import bcrypt from 'bcryptjs'
+import { randomBytes } from 'node:crypto'
 import { adminOnly, allRoles, canReadClass, classTerm, date, email, fail, id, normalizeName, object, pagination, required, teacherScope, text } from './foundation.js'
 
 const referenceDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' }).format(new Date())
@@ -7,7 +9,7 @@ function profile(input) {
   const gender = text(input.gender, 5, 'gender')
   if (!['Nam', 'Nữ'].includes(gender)) fail('INVALID_INPUT', 'Invalid gender')
   return { name: text(input.name, 100, 'name'), birth: date(input.birth, 'birth'), gender,
-    address: text(input.address, 150, 'address'), email: email(input.email) }
+    address: text(input.address, 150, 'address'), email: input.email === '' || input.email == null ? '' : email(input.email) }
 }
 
 async function validateProfile(academic, values, policy, today, previous) {
@@ -16,7 +18,7 @@ async function validateProfile(academic, values, policy, today, previous) {
     fail('RULE_VIOLATION', 'Admission age is outside current regulations')
   }
   const sameIdentity = (await academic.identityCandidates(values.birth)).some(row =>
-    row.MaHocSinh !== previous?.MaHocSinh && normalizeName(row.GioiTinh) === normalizeName(values.gender) &&
+    row.MaHocSinh !== previous?.MaHocSinh &&
     normalizeName(row.HoTen) === normalizeName(values.name))
   if (sameIdentity) fail('DUPLICATE', 'Student identity already exists')
 }
@@ -24,12 +26,30 @@ async function validateProfile(academic, values, policy, today, previous) {
 export function studentServices(run, clock = referenceDay) {
   return {
     admit(actor, input) {
-      return run(actor, adminOnly, async ({ academic, policy, audit }) => {
+      return run(actor, adminOnly, async ({ academic, admin, policy, audit }) => {
+        object(input)
+        const today = date(clock(), 'admission date')
+        const admissionYear = input.admissionYear ?? Number(today.slice(0, 4))
+        if (!Number.isInteger(admissionYear) || admissionYear < 2000 || admissionYear > Number(today.slice(0, 4)) + 1) {
+          fail('INVALID_INPUT', 'Invalid admission year')
+        }
+        const stem = normalizeName(text(input.name, 100, 'name')).replace(/[^a-z0-9]/g, '').slice(0, 48) || 'hocsinh'
+        const yearSuffix = String(admissionYear).slice(-2)
+        let username = stem + yearSuffix
+        for (let index = 2; await admin.accountAddressTaken(username, username + '@tssis.edu.vn'); index++) {
+          username = stem + index + yearSuffix
+        }
+        const accountEmail = username + '@tssis.edu.vn'
         const values = profile(input)
-        await validateProfile(academic, values, policy, date(clock(), 'admission date'))
+        await validateProfile(academic, values, policy, today)
+        const temporaryPassword = randomBytes(12).toString('base64url')
         const studentId = await academic.insertStudent(values)
+        const accountId = await admin.insertLockedAccount({ username, email: accountEmail, role: 'STUDENT',
+          studentId, teacherId: null, adminName: null })
+        await admin.setPassword(accountId, 1, await bcrypt.hash(temporaryPassword, 10), false)
         await audit({ resource: 'studentProfile', resourceId: studentId, action: 'create', after: { version: 1 } })
-        return academic.findStudent(studentId)
+        await audit({ resource: 'account', resourceId: accountId, action: 'create', after: { locked: false } })
+        return { ...await academic.findStudent(studentId), account: { username, email: accountEmail, temporaryPassword } }
       }, { write: true, exclusive: true })
     },
     update(actor, studentId, version, input) {

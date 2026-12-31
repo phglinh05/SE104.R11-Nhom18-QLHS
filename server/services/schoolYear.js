@@ -47,7 +47,7 @@ export async function judgeStudents({ db, academic, admin }, startYear, studentI
     for (const row of await repo.yearGrades(year.MaNamHoc, latest.filter(item => item.NamBatDau === begin).map(item => item.MaHocSinh))) {
       const byTerm = students.get(row.MaHocSinh) ?? new Map()
       const entry = byTerm.get(row.MaHocKy) ?? { group: row, averages: [] }
-      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage(row))
+      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage({ ...row, TinhDiemCuoiKy: terms.find(term => term.MaHocKy === row.MaHocKy)?.TinhDiemCuoiKy }))
       byTerm.set(row.MaHocKy, entry)
       students.set(row.MaHocSinh, byTerm)
     }
@@ -352,7 +352,7 @@ export function schoolYearServices(run, clock = today) {
             const gradebookId = header?.MaBangDiem ?? await academic.insertGradebook({ ...slot, yearId: group.MaNamHoc })
             if (header) await academic.advanceGradebook(gradebookId, header.PhienBan)
             await academic.writeGrade({ gradebookId, studentId, termId, classId: group.MaLop,
-              shortScore: grade.Diem15Phut, periodScore: grade.Diem1Tiet })
+              shortScore: grade.Diem15Phut, periodScore: grade.Diem1Tiet, finalScore: grade.DiemCuoiKy })
           }
           await audit({ resource: 'enrollment', resourceId: studentId + ':' + termId, action: 'update',
             before: { studentId, classId: from, termId }, after: { studentId, classId: group.MaLop, termId } })

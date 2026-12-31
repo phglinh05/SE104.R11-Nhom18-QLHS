@@ -19,7 +19,7 @@ export function adminDirectoryRepository(db) {
       return all('SELECT MaNamHoc,NamBatDau,NgayBatDau,NgayKetThuc FROM NAMHOC ORDER BY NamBatDau')
     },
     terms(yearId) {
-      return all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot,NguongMonKhiChot,NguongKyKhiChot FROM HOCKY
+      return all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot,NguongMonKhiChot,NguongKyKhiChot,TinhDiemCuoiKy FROM HOCKY
         WHERE MaNamHoc=? ORDER BY SoKy`, [yearId])
     },
     levels() {
@@ -60,7 +60,7 @@ export function adminDirectoryRepository(db) {
       return all('SELECT MaBangDiem,MaLop,MaHocKy,MaMonHoc,PhienBan FROM BANGDIEM WHERE MaNamHoc=?', [yearId])
     },
     grades(yearId) {
-      return all(`SELECT b.MaLop,b.MaHocKy,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet
+      return all(`SELECT b.MaLop,b.MaHocKy,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy
         FROM CTBANGDIEMMON d JOIN BANGDIEM b USING (MaBangDiem) WHERE b.MaNamHoc=?`, [yearId])
     },
     accounts() {

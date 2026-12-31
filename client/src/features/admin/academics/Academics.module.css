@@ -37,6 +37,9 @@
 .dataToolbar .toolbar:empty { display: none; }
 .dataToolbar .toolbar { flex: 1 1 24rem; min-inline-size: 0; max-inline-size: 100%; }
 .dataToolbar .actions { margin-inline-start: auto; }
+.centeredToolbar { align-items: center; }
+.centeredToolbar .toolbar { flex-basis: auto; }
+.centeredToolbar h2 { margin: 0; }
 .field {
   display: grid; align-content: start; gap: var(--space-4); min-inline-size: 0; width: fit-content; max-width: 100%;
   font: var(--font-weight-medium) var(--workspace-label-size, var(--font-size-body)) / var(--line-height-body) var(--font-family-app);

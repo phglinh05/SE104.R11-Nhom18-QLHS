@@ -28,7 +28,7 @@ export function teacherPortalRepository(db) {
         WHERE MaHocKy=? AND MaLop IN (:classes)`, [termId])
     },
     grades(termId, classIds) {
-      return inClasses(classIds, `SELECT b.MaLop,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet
+      return inClasses(classIds, `SELECT b.MaLop,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy
         FROM CTBANGDIEMMON d JOIN BANGDIEM b USING (MaBangDiem) JOIN HOCSINH h ON h.MaHocSinh=d.MaHocSinh
         JOIN HOCKY k ON k.MaHocKy=b.MaHocKy WHERE ${stillStudying} AND b.MaHocKy=? AND b.MaLop IN (:classes)`, [termId])
     },

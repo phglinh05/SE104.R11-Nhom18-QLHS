@@ -1,9 +1,10 @@
 import { lazy, useEffect, useState } from 'react'
-import { Alert, Button, Modal } from 'antd'
+import { Alert, Button, message, Modal } from 'antd'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { InstitutionalResourceHub, PageHeader } from '../../components/common'
 import { roleNavigation } from '../../config/roleNavigation.js'
 import AcademicWorkspace from '../../features/admin/academics/AcademicWorkspace.jsx'
+import AccountSettings from '../../layouts/main/AccountSettings.jsx'
 import MainLayout from '../../layouts/main/MainLayout.jsx'
 import { devRoutes, devWorkspacePath, matchDevWorkspace, workspaceBreadcrumbs, workspaceNavigation, workspaceRoutes } from '../../routes/workspaceRoutes.js'
 import { SelectField } from '../../features/admin/academics/academicUi.jsx'
@@ -11,6 +12,7 @@ import { eligibleAccounts, useDevIdentity } from './useDevIdentity.js'
 import { accountIdentity, roles } from '../../features/admin/academics/accountData.js'
 import { feId } from '../../features/admin/academics/serverAcademicData.js'
 import { useApiToken } from '../../api/useApiToken.js'
+import { clearApiToken } from '../../api/http.js'
 import { sessionExpired, signOut, useServerUser } from '../../api/session.js'
 
 const AdminDashboard = lazy(() => import('../../features/admin/dashboard/AdminDashboard.jsx'))
@@ -31,16 +33,22 @@ function serverIdentity(user, demo) {
   }, login: () => null, logout: signOut }
 }
 
-function WorkspaceLayout({ role, onLogout, identity }) {
+function WorkspaceLayout({ role, onLogout, identity, server, onPasswordChanged }) {
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const { pathname } = useLocation()
   const match = matchDevWorkspace(role, pathname)
   const breadcrumbs = [
     { label: roleNavigation[role].areaLabel },
     ...(match ? workspaceBreadcrumbs(role, match.route, match.params) : [{ label: 'Không tìm thấy trang' }]),
   ]
-  return <MainLayout role={role} menu={menus[role]} activeMenu={match?.route.menu}
+  return <><MainLayout role={role} menu={menus[role]} activeMenu={match?.route.menu}
     activeRoute={match?.route.key} breadcrumbs={breadcrumbs} onLogout={onLogout}
-    accountLabel={identity.principal.name} outletContext={identity} />
+    accountLabel={identity.principal.name} outletContext={identity}
+    onAccountSettings={server.user ? () => setSettingsOpen(true) : undefined} />
+    {settingsOpen && server.user && <AccountSettings user={server.user} onClose={() => setSettingsOpen(false)}
+      onSaved={() => { setSettingsOpen(false); server.retry(); message.success('Đã lưu thông tin tài khoản.') }}
+      onLogout={onPasswordChanged} />}
+  </>
 }
 
 function WorkspaceIndex({ role }) {
@@ -93,6 +101,12 @@ export default function DevWorkspaceRoutes() {
     return true
   }
 
+  function passwordChanged() {
+    clearApiToken()
+    navigate('/', { replace: true })
+    message.success('Đã đổi mật khẩu. Vui lòng đăng nhập lại.')
+  }
+
   if (!token && sessionExpired()) return <Navigate to="/" replace state={{ sessionError: 'SESSION_EXPIRED' }} />
   // Bản build không có tài khoản thử: chưa đăng nhập thì về trang chủ để đăng nhập
   if (!token && !devRoutes.root) return <Navigate to="/" replace />
@@ -114,7 +128,8 @@ export default function DevWorkspaceRoutes() {
       <Route path={devRoutes.adminLegacy.slice(devRoutes.root.length + 1)} element={<LegacyAdminRoute />} />
       {Object.entries(workspaceRoutes).map(([role, records]) => (
         <Route key={role} path={role.toLowerCase()} element={role === principal.account.role
-          ? <WorkspaceLayout role={role} onLogout={logout} identity={identity} />
+          ? <WorkspaceLayout role={role} onLogout={logout} identity={identity} server={server}
+              onPasswordChanged={passwordChanged} />
           : <main style={{ padding: 'var(--space-32)' }}>
             <PageHeader title="Không có quyền truy cập" />
             <Link to={devRoutes.root || '/'}>{devRoutes.root ? 'Về Developer Resource Hub' : 'Về trang chủ'}</Link>

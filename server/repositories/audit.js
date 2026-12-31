@@ -2,7 +2,7 @@ import { scoreDecimal } from './academic.js'
 import { requireTransaction } from './transaction.js'
 
 const fields = {
-  grade: ['shortScore', 'periodScore'],
+  grade: ['shortScore', 'periodScore', 'finalScore'],
   enrollment: ['studentId', 'classId', 'termId'],
   teaching: ['teacherId'],
   homeroom: ['teacherId'],
@@ -23,7 +23,7 @@ function auditPayload(resource, values) {
   if (values == null) return null
   for (const [key, value] of Object.entries(values)) {
     if (!fields[resource].includes(key)) throw new TypeError('Invalid audit field')
-    if (['shortScore', 'periodScore', 'subjectPass', 'semesterPass'].includes(key)) scoreDecimal(value)
+    if (['shortScore', 'periodScore', 'finalScore', 'subjectPass', 'semesterPass'].includes(key)) scoreDecimal(value)
     else if (['locked', 'active', 'closed'].includes(key) ? typeof value !== 'boolean' : value !== null && (!Number.isSafeInteger(value) || value < 0)) {
       throw new TypeError('Invalid audit value')
     }

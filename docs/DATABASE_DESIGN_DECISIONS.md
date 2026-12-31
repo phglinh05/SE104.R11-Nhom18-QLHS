@@ -4,7 +4,7 @@ Tài liệu này ghi proposal và quyết định nghiệp vụ. Xem [nền tả
 
 **Trạng thái lúc lập đề xuất** · DDL và seed trong repository đã được đối chiếu. Probe MySQL lúc chuẩn bị trả `ECONNREFUSED`. Kết quả gần nhất trên MySQL 8.4.8 biệt lập và tình trạng quyền của instance cũ nằm trong tài liệu nền tảng ở trên.
 
-Nguồn nghiệp vụ gồm [Database & Backend Audit](DATABASE_BACKEND_AUDIT.md), [API Contract Inventory](API_CONTRACT_INVENTORY.md), [Frontend Completion Audit](design/FRONTEND_COMPLETION_AUDIT.md), [Workspace Roadmap](design/WORKSPACE_ROADMAP.md), [Screen Specification](design/SCREEN_SPECIFICATION.md), [ma trận quyền](design/ROLE_PERMISSION_MATRIX.md), [DDL](../server/database.sql) và [seed](../server/seed.sql). Hồ sơ đồ án gốc và danh sách chín môn được duyệt chưa tìm thấy trong các tệp repository đã kiểm tra.
+Nguồn đối chiếu gồm [phạm vi nghiệp vụ](design/FUNCTIONAL_SCOPE.md), [hợp đồng API](API_CONTRACT_INVENTORY.md), [đặc tả màn hình](design/SCREEN_SPECIFICATION.md), [ma trận quyền](design/ROLE_PERMISSION_MATRIX.md), [DDL cũ](../server/database.sql) và [seed cũ](../server/seed.sql). Hồ sơ đồ án gốc và danh sách chín môn được duyệt chưa tìm thấy trong các tệp repository đã kiểm tra.
 
 ## 1. Baseline từ source
 

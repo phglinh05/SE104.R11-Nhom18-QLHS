@@ -1,6 +1,6 @@
 # Screen Specification
 
-Kết quả kiểm tra gần nhất được ghi tại [Frontend Completion Checkpoint](FRONTEND_COMPLETION_AUDIT.md). Workspace sai vai trò trong dev hiển thị màn hình từ chối truy cập và liên kết về Hub. URL không tồn tại có trạng thái 404 trong giao diện; HTTP status phụ thuộc hosting.
+Workspace sai vai trò trong dev hiển thị màn hình từ chối truy cập và liên kết về Hub. URL không tồn tại có trạng thái 404 trong giao diện. HTTP status phụ thuộc hosting.
 
 **TS SIS** (Hệ thống thông tin học sinh / Student Information System) là thương hiệu chính thức của đề tài **Quản lý học sinh**. Bản giao diện đã duyệt được đối chiếu qua route đang chạy.
 
@@ -21,7 +21,7 @@ Kết quả kiểm tra gần nhất được ghi tại [Frontend Completion Chec
 | Dashboard Admin | Tổng quan toàn hệ thống, bảng điểm, báo cáo và InstitutionalResourceHub bằng mock data | APPROVED DESIGN REFERENCE | IMPLEMENTED UI tại `/dev/admin/dashboard` chỉ khi chạy dev. URL cũ chuyển hướng |
 | Dashboard Giáo viên | Tổng quan theo phân công lớp, môn, học kỳ và tiến độ nhập điểm | Dải số liệu và sổ học vụ theo Admin | IMPLEMENTED UI tại `/dev/teacher/dashboard` |
 | Trang chủ Học sinh | Hồ sơ tóm tắt, lớp, chủ nhiệm, tổng hợp học kỳ và tiến độ từng môn | Dải số liệu và sổ học vụ theo Admin | IMPLEMENTED UI tại `/dev/student/dashboard` |
-| YC1 · Tiếp nhận học sinh | BM1, nhập và lưu hồ sơ, kiểm tra tuổi, in hoặc lưu PDF | Biểu mẫu học vụ dạng lưới | IMPLEMENTED UI và dữ liệu demo |
+| YC1 · Tiếp nhận học sinh | Nhập từng hồ sơ hoặc import Excel, kiểm tra tuổi, in hoặc lưu PDF | Biểu mẫu học vụ và xem trước từng dòng | Ở phiên thật, tạo hồ sơ và tài khoản học sinh trong cùng giao dịch |
 | YC2 · Lập danh sách lớp | BM2, chọn lớp, xếp học sinh, kiểm tra sĩ số tối đa, lưu danh sách. In ngoài phạm vi | Sổ lớp và xếp lớp hai vùng | IMPLEMENTED UI và dữ liệu demo |
 | Hồ sơ học sinh | Tìm theo mã, họ tên, lớp. Xem điểm theo học kỳ trong hồ sơ cá nhân | Hồ sơ học vụ Swiss Editorial | IMPLEMENTED UI và dữ liệu demo. Phase 10.2 bỏ BM3 độc lập khỏi phạm vi sản phẩm |
 | YC4 · Nhận bảng điểm môn | BM4, chọn lớp/môn/học kỳ, nhập điểm 15 phút và 1 tiết, hiện TB môn, kiểm tra 0–10. Giữ trạng thái điểm chưa nhập | Sổ bảng điểm và lưới nhập điểm | IMPLEMENTED UI và dữ liệu demo |

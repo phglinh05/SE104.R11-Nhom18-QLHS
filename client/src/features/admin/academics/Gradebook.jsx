@@ -5,7 +5,6 @@ import { boardStatus, checkGradeDraft, classIn, displayScore, find, gradeLevels,
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './Academics.module.css'
 
-const scoreLabels = ['Điểm 15 phút', 'Điểm 1 tiết']
 const statusLabels = { empty: 'Chưa nhập', partial: 'Chưa đủ điểm', complete: 'Đã đủ điểm' }
 
 export function GradeGrid({ data, save, rows, classId, subjectId, term, editing, status, draft, setDraft, search = '', write = saveGradeboard, renderStudent }) {
@@ -18,7 +17,9 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
     return () => { mounted.current = false }
   }, [])
   const cellKey = row => markKey(row.id, subjectId, term)
-  const pair = row => (draft[row.id] ?? data.marks[cellKey(row)]?.map(value => value == null ? '' : String(value)) ?? ['', ''])
+  const scoreLabels = ['Điểm 15 phút', 'Điểm 1 tiết']
+  if (data.finalTerms?.includes(String(term))) scoreLabels.push('Điểm cuối kỳ')
+  const pair = row => draft[row.id] ?? scoreLabels.map((_, column) => String(data.marks[cellKey(row)]?.[column] ?? ''))
   const visible = rows.filter(row => (status !== 'incomplete' || subjectAverage(data.marks[cellKey(row)]) == null) &&
     normalize(row.id + ' ' + row.name).includes(normalize(search)))
   const completed = rows.filter(row => subjectAverage(data.marks[cellKey(row)]) != null).length
@@ -64,7 +65,7 @@ export function GradeGrid({ data, save, rows, classId, subjectId, term, editing,
                 onKeyDown={event => move(event, index, column)}
                 onChange={event => {
                   const next = values.map((item, cell) => cell === column ? event.target.value : item)
-                  if (!Object.hasOwn(draft, row.id)) baseline.current[row.id] = data.marks[cellKey(row)] ?? [null, null]
+                  if (!Object.hasOwn(draft, row.id)) baseline.current[row.id] = data.marks[cellKey(row)] ?? scoreLabels.map(() => null)
                   const original = baseline.current[row.id]
                   const draftRows = { ...draft, [row.id]: next }
                   if (next.every((value, i) => toScore(value) === original[i])) delete draftRows[row.id]

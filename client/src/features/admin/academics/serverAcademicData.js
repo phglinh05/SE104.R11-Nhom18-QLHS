@@ -50,7 +50,7 @@ export function toAcademicData(dto) {
   const marks = {}
   for (const row of dto.grades) {
     marks[markKey(feId('student', row.studentId), feId('subject', row.subjectId), termNumber(dto, row.termId))] =
-      [number(row.shortScore), number(row.periodScore)]
+      [number(row.shortScore), number(row.periodScore), ...(dto.terms.find(term => term.id === row.termId)?.finalRequired ? [number(row.finalScore)] : [])]
   }
   const assignments = {}
   for (const row of dto.teaching) {
@@ -61,6 +61,7 @@ export function toAcademicData(dto) {
   return {
     regulations: { minAge: dto.policy.minAge, maxAge: dto.policy.maxAge, capacity: dto.policy.capacity,
       subjectPass: number(dto.policy.subjectPass), semesterPass: number(dto.policy.semesterPass) },
+    finalTerms: dto.terms.filter(term => term.finalRequired).map(term => String(term.number)),
     closedTerms: dto.terms.filter(row => row.closed).map(row => String(row.number)),
     termRules: Object.fromEntries(dto.terms.filter(row => row.closed)
       .map(row => [String(row.number), { subjectPass: number(row.subjectPass), semesterPass: number(row.semesterPass) }])),
@@ -204,7 +205,7 @@ export async function pushChanges(before, after, dto) {
   for (const mark of new Set([...Object.keys(before.marks), ...Object.keys(after.marks)])) {
     const old = before.marks[mark] ?? [null, null]
     const next = after.marks[mark] ?? [null, null]
-    if (old[0] === next[0] && old[1] === next[1]) continue
+    if (old[0] === next[0] && old[1] === next[1] && (old[2] ?? null) === (next[2] ?? null)) continue
     const [studentKey, subjectKey, term] = mark.split('/')
     const termId = termIdOf(dto, term)
     const studentId = serverIdOf('student', studentKey, dto.students, created)
@@ -213,7 +214,7 @@ export async function pushChanges(before, after, dto) {
     const subjectId = serverIdOf('subject', subjectKey, dto.subjects, created)
     const board = [classId, termId, subjectId].join('/')
     const entries = boards.get(board) ?? []
-    entries.push({ studentId, shortScore: scoreText(next[0]), periodScore: scoreText(next[1]) })
+    entries.push({ studentId, shortScore: scoreText(next[0]), periodScore: scoreText(next[1]), ...(next.length === 3 ? { finalScore: scoreText(next[2]) } : {}) })
     boards.set(board, entries)
   }
   for (const [board, entries] of boards) {

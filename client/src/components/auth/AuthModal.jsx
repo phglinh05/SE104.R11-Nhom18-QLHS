@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Modal } from 'antd'
+import { http } from '../../api/http.js'
 import { brand, brandAsset } from '../../config/brand.js'
 import LoginForm from './LoginForm.jsx'
 import { createSubmission } from '../common/asyncOperation.js'
@@ -19,11 +20,28 @@ const authErrors = {
 
 function AuthContent({ authenticate, sessionError }) {
   const [feedback, setFeedback] = useState('')
+  const [forgotPassword, setForgotPassword] = useState(false)
+  const [supportEmail, setSupportEmail] = useState('')
   const [submit] = useState(() => createSubmission())
   const [operation, setOperation] = useState({ status: 'idle' })
   const error = operation.error
   const errorText = error ? (authErrors[error.code] ?? authErrors[error.kind] ?? authErrors.server) : authErrors[sessionError]
-  const notice = (feedback || errorText) && <Alert className={styles.notice} type={errorText && !feedback ? 'error' : 'info'}
+  useEffect(() => {
+    if (!forgotPassword) return
+    const controller = new AbortController()
+    http.get('/auth/password-support', { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setSupportEmail(data.email ?? '')
+    }, () => {
+      if (!controller.signal.aborted) setSupportEmail('')
+    })
+    return () => controller.abort()
+  }, [forgotPassword])
+
+  const notice = forgotPassword ? <Alert className={styles.notice} type="info" showIcon
+    title="Liên hệ quản trị viên của trường để được cấp lại mật khẩu."
+    description={supportEmail && <>
+      Gửi tên đăng nhập qua email <a href={'mailto:' + supportEmail.split('@').map(encodeURIComponent).join('@')}>{supportEmail}</a>.
+    </>} /> : (feedback || errorText) && <Alert className={styles.notice} type={errorText && !feedback ? 'error' : 'info'}
     showIcon title={feedback || errorText} />
 
   return (
@@ -51,11 +69,12 @@ function AuthContent({ authenticate, sessionError }) {
           <h2>Đăng nhập</h2>
           <LoginForm
             onSubmit={values => {
+              setForgotPassword(false)
               if (!authenticate) return setFeedback('Đăng nhập chưa được kết nối với máy chủ.')
               setFeedback('')
               return submit(() => authenticate(values), setOperation)
             }}
-            onForgotPassword={() => setFeedback('Hãy liên hệ quản trị viên của trường để được cấp lại mật khẩu.')}
+            onForgotPassword={() => setForgotPassword(true)}
             pending={operation.status === 'submitting'}
             fieldErrors={error?.kind === 'validation' ? error.fields : undefined}
             feedback={notice}

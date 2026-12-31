@@ -1,14 +1,18 @@
 import { decimal, fail } from './foundation.js'
 
-export function subjectAverage({ Diem15Phut, Diem1Tiet }) {
-  if (Diem15Phut == null || Diem1Tiet == null) return null
+export function subjectAverage({ Diem15Phut, Diem1Tiet, DiemCuoiKy, TinhDiemCuoiKy }) {
+  if (Diem15Phut == null || Diem1Tiet == null || (TinhDiemCuoiKy && DiemCuoiKy == null)) return null
   const cents = value => Number(decimal(value).replace('.', ''))
-  return { numerator: cents(Diem15Phut) + 2 * cents(Diem1Tiet), denominator: 300 }
+  const subtotal = cents(Diem15Phut) + 2 * cents(Diem1Tiet)
+  return TinhDiemCuoiKy ? { numerator: subtotal + 3 * cents(DiemCuoiKy), denominator: 600 }
+    : { numerator: subtotal, denominator: 300 }
 }
 
 export function semesterAverage(averages) {
   if (!averages.length || averages.some(value => value === null)) return null
-  return { numerator: averages.reduce((sum, value) => sum + value.numerator, 0), denominator: 300 * averages.length }
+  const denominator = Math.max(...averages.map(value => value.denominator))
+  return { numerator: averages.reduce((sum, value) => sum + value.numerator * denominator / value.denominator, 0),
+    denominator: denominator * averages.length }
 }
 
 // Điểm trung bình làm tròn 2 chữ số (nửa lên), tính bằng số nguyên theo đơn vị 0,01.

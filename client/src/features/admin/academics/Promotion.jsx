@@ -22,7 +22,8 @@ function NewYear({ startYear, busy, onCreate }) {
       {dateFields.map(([key, label]) => <label className={styles.field} key={key}>{label}
         <Input type="date" value={dates[key]} onChange={event => setDates({ ...dates, [key]: event.target.value })} /></label>)}
     </div>
-    <Checkbox checked={copyClasses} onChange={event => setCopyClasses(event.target.checked)}>Tạo sẵn các lớp giống năm học hiện tại (chưa có học sinh)</Checkbox>
+    <Checkbox checked={copyClasses} onChange={event => setCopyClasses(event.target.checked)}>Sao chép tên lớp và khối từ năm học trước</Checkbox>
+    <p className={styles.muted}>Các lớp mới để trống. Admin sẽ xếp học sinh và phân công giáo viên riêng.</p>
     {!ordered && <Alert type="error" title="Các mốc thời gian phải theo đúng thứ tự." />}
     <div className={styles.actions}>
       <Popconfirm title={'Tạo năm học ' + yearName(startYear) + '?'} description="Kiểm tra kỹ các mốc thời gian, năm học đã tạo không sửa lại được trên web."
@@ -126,13 +127,10 @@ function PromotionList({ yearId, onChanged }) {
   return <>
     {error && <Alert type="error" showIcon closable title={error} onClose={() => setError('')} />}
     {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice('')} />}
-    <Alert type="info" title="Đạt cả học kỳ I và học kỳ II thì được lên lớp. Có học kỳ chưa đạt thì ở lại lớp. Còn thiếu điểm thì chưa xét."
-      description={'Học sinh vào trường từ học kỳ II được xét theo học kỳ II. ' + (yearClosed
-        ? 'Cả năm đã chốt nên thiếu điểm hoặc không học hết năm được tính là ở lại lớp.'
-        : 'Nên chốt cả hai học kỳ trước khi phân lớp để kết quả không thay đổi nữa.')} />
     <TermClosing view={view} busy={busy} onSend={send} />
     {awaitingGraduation(view.students).length > 0 && !yearClosed &&
-      <Alert type="warning" showIcon title="Chốt cả hai học kỳ thì mới xác nhận tốt nghiệp cho học sinh hoàn thành lớp 12 được." />}
+      <Alert type="warning" showIcon title="Chưa thể xác nhận tốt nghiệp lớp 12"
+        description="Kết quả hoàn thành lớp 12 đang là dự kiến. Nút Xác nhận tốt nghiệp xuất hiện sau khi Admin chốt cả hai học kỳ của năm đang xem." />}
     {!view.nextYear && <NewYear key={nextStart} startYear={nextStart} busy={busy}
       onCreate={values => void send(() => http.post('/school-years', values), 'Đã tạo năm học ' + yearName(nextStart) + '. Có thể phân lớp cho học sinh.')} />}
     <section className={styles.dataSurface} aria-label="Danh sách xét lên lớp">

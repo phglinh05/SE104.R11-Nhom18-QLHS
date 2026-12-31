@@ -12,7 +12,7 @@ export async function makeAcademicFixture(pool) {
     const yearId = await insert(db, 'INSERT INTO NAMHOC (NamBatDau,NgayBatDau,NgayKetThuc) VALUES (?,?,?)',
       [year, year + '-09-01', (year + 1) + '-06-30'])
     function term(number, start, end) {
-      return insert(db, 'INSERT INTO HOCKY (MaNamHoc,SoKy,NgayBatDau,NgayKetThuc) VALUES (?,?,?,?)', [yearId, number, start, end])
+      return insert(db, 'INSERT INTO HOCKY (MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,TinhDiemCuoiKy) VALUES (?,?,?,?,0)', [yearId, number, start, end])
     }
     const termId = await term(1, year + '-09-01', year + '-12-31')
     const term2 = await term(2, (year + 1) + '-01-01', (year + 1) + '-06-30')

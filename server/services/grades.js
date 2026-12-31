@@ -28,6 +28,7 @@ export function gradeServices(run) {
           studentId: id(object(row).studentId, 'student'),
           shortScore: decimal(row.shortScore, { nullable: true }),
           periodScore: decimal(row.periodScore, { nullable: true }),
+          finalScore: row.finalScore === undefined ? undefined : decimal(row.finalScore, { nullable: true }),
         })).sort((a, b) => a.studentId - b.studentId)
         if (new Set(entries.map(row => row.studentId)).size !== entries.length) fail('DUPLICATE', 'Duplicate student in grade batch')
         const group = await classTerm(academic, classId, termId, { write: true })
@@ -37,13 +38,18 @@ export function gradeServices(run) {
             (await teacherPermissionRepository(db).lockSlot({ ...slot, teacherId: actor.profileId }))?.LoaiQuyen !== 'NHAP_DIEM') {
           fail('FORBIDDEN', 'Teaching assignment is required for this gradebook')
         }
+        const term = await academic.findTerm(termId)
+        if (!term.TinhDiemCuoiKy && entries.some(row => row.finalScore != null)) fail('INVALID_CONTEXT', 'Final exam not used in this term')
         const current = await academic.gradebookHeader(slot)
         if ((current?.PhienBan ?? 0) !== version) fail('CONFLICT', 'Gradebook version changed')
         const roster = new Map((await academic.gradebook(classId, termId, subjectId)).map(row => [row.MaHocSinh, row]))
-        const changes = entries.filter(row => {
+        const changes = entries.map(row => {
           const previous = roster.get(row.studentId)
           if (!previous) fail('INVALID_CONTEXT', 'Student is outside the term roster')
-          return previous.Diem15Phut !== row.shortScore || previous.Diem1Tiet !== row.periodScore
+          return { ...row, finalScore: row.finalScore === undefined ? previous.DiemCuoiKy : row.finalScore }
+        }).filter(row => {
+          const previous = roster.get(row.studentId)
+          return previous.Diem15Phut !== row.shortScore || previous.Diem1Tiet !== row.periodScore || previous.DiemCuoiKy !== row.finalScore
         })
         if (!changes.length) return { gradebookId: current?.MaBangDiem ?? null, version }
         const gradebookId = current?.MaBangDiem ?? await academic.insertGradebook({ ...slot, yearId: group.MaNamHoc })
@@ -52,8 +58,8 @@ export function gradeServices(run) {
           const previous = roster.get(row.studentId)
           await academic.writeGrade({ ...row, classId, termId, gradebookId })
           await audit({ resource: 'grade', resourceId: gradebookId + ':' + row.studentId, action: 'update',
-            before: { shortScore: previous.Diem15Phut, periodScore: previous.Diem1Tiet },
-            after: { shortScore: row.shortScore, periodScore: row.periodScore } })
+            before: { shortScore: previous.Diem15Phut, periodScore: previous.Diem1Tiet, finalScore: previous.DiemCuoiKy },
+            after: { shortScore: row.shortScore, periodScore: row.periodScore, finalScore: row.finalScore } })
         }
         return { gradebookId, version: version + 1 }
       }, { write: true })

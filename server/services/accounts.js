@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import { randomBytes } from 'node:crypto'
-import { adminOnly, email, fail, id, object, required, text } from './foundation.js'
+import { adminOnly, fail, id, object, required, text } from './foundation.js'
 
 export function accountServices(run) {
   return {
@@ -12,7 +12,7 @@ export function accountServices(run) {
         object(input)
         const username = text(input.username, 64, 'username')
         const role = input.role
-        if (/\s/u.test(username) || !['ADMIN', 'TEACHER', 'STUDENT'].includes(role) ||
+        if (!/^[a-z0-9][a-z0-9._-]*$/iu.test(username) || !['ADMIN', 'TEACHER', 'STUDENT'].includes(role) ||
             Object.keys(input).some(key => !['username', 'role', 'studentId', 'teacherId', 'name', 'email'].includes(key))) {
           fail('INVALID_INPUT', 'Invalid account fields')
         }
@@ -26,7 +26,7 @@ export function accountServices(run) {
         if (role === 'TEACHER' && !linked.HoatDong) fail('RULE_VIOLATION', 'Teacher is inactive')
         const accountId = await admin.insertLockedAccount({ username, role, studentId, teacherId,
           adminName: role === 'ADMIN' ? text(input.name, 100, 'admin name') : null,
-          email: email(linked ? linked.Email : input.email) })
+          email: username.toLowerCase() + '@tssis.edu.vn' })
         await audit({ resource: 'account', resourceId: accountId, action: 'create', after: { locked: true } })
         return admin.findAccountById(accountId)
       }, { write: true, exclusive: true })

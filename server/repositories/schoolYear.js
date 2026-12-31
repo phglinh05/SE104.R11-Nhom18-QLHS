@@ -54,7 +54,7 @@ export function schoolYearRepository(db) {
       [startYear, ...(studentIds ?? [])])
     },
     yearGrades(yearId, studentIds) {
-      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet
+      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy
         FROM XEPLOP e JOIN LOP l ON l.MaLop=e.MaLop JOIN KHOI k ON k.MaKhoi=l.MaKhoi
         LEFT JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy AND s.TinhVaoTongKet=1
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
@@ -63,7 +63,7 @@ export function schoolYearRepository(db) {
     },
 
     studentGrades(studentId, termId) {
-      return all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,d.Diem15Phut,d.Diem1Tiet FROM CTBANGDIEMMON d
+      return all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,d.Diem15Phut,d.Diem1Tiet,d.DiemCuoiKy FROM CTBANGDIEMMON d
         JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem WHERE d.MaHocSinh=? AND d.MaHocKy=? ORDER BY b.MaMonHoc`, [studentId, termId])
     },
     removeStudentGrades(studentId, termId) {
@@ -130,7 +130,7 @@ export function schoolYearRepository(db) {
     },
     async subjectUsage(subjectId) {
       const [row] = await all(`SELECT EXISTS(SELECT 1 FROM CTBANGDIEMMON d JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem
-          WHERE b.MaMonHoc=? AND (d.Diem15Phut IS NOT NULL OR d.Diem1Tiet IS NOT NULL)) AS grades,
+          WHERE b.MaMonHoc=? AND (d.Diem15Phut IS NOT NULL OR d.Diem1Tiet IS NOT NULL OR d.DiemCuoiKy IS NOT NULL)) AS grades,
         EXISTS(SELECT 1 FROM BAOCAOTKMON WHERE MaMonHoc=?) AS reports,
         EXISTS(SELECT 1 FROM MONHOCKY s JOIN HOCKY k ON k.MaHocKy=s.MaHocKy WHERE s.MaMonHoc=? AND k.DaChot=1) AS closed`,
       [subjectId, subjectId, subjectId])

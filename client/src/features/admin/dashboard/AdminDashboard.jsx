@@ -28,7 +28,7 @@ const adminPath = (key, query) => devWorkspacePath('ADMIN', key, { query })
 
 const gradeOptions = [
   { value: 'all', label: 'Toàn trường' },
-  ...grades.map(grade => ({ value: grade, label: `Khối ${grade}` })),
+  ...grades.map(grade => ({ value: String(grade), label: `Khối ${grade}` })),
 ]
 const progressKeys = [['complete', 'Đã đủ điểm'], ['partial', 'Chưa đủ điểm'], ['empty', 'Chưa nhập']]
 const resultKeys = [['pass', 'Đạt'], ['fail', 'Không đạt'], ['missing', 'Chưa đủ điểm']]
@@ -116,11 +116,12 @@ function DashboardView({ data, yearField, demo = false }) {
   const [exporting, setExporting] = useState(null)
   const [messageApi, messageContext] = message.useMessage()
 
-  const scopes = useMemo(() => new Map(['all', ...grades].map(grade => [grade, dashboardData(data, semester, grade)])), [data, semester])
+  const scopes = useMemo(() => new Map(gradeOptions.map(({ value }) =>
+    [value, dashboardData(data, semester, value)])), [data, semester])
   const overview = scopes.get('all')
-  const progress = scopes.get(progressGrade).subjectResults
-  const term = scopes.get(termGrade).term
-  const subjectResults = scopes.get(subjectGrade).subjectResults
+  const progress = (scopes.get(progressGrade) ?? overview).subjectResults
+  const term = (scopes.get(termGrade) ?? overview).term
+  const subjectResults = (scopes.get(subjectGrade) ?? overview).subjectResults
   const reports = recentReports(data, semester)
   const pending = [
     ['Học sinh chưa xếp lớp', overview.unassigned, adminPath('classAssign')],

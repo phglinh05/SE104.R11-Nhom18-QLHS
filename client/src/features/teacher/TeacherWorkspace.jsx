@@ -6,7 +6,7 @@ import { devWorkspacePath } from '../../routes/workspaceRoutes.js'
 import { accountsOf } from '../admin/academics/accountData.js'
 import { AcademicLedger, AcademicToolbar, Heading, SearchField, SelectField, SemesterField } from '../admin/academics/academicUi.jsx'
 import { currentRules, displayScore, find, markKey, normalize, reaches, reportDraft, semesterResult, slotKey, subjectAverage } from '../admin/academics/academicData.js'
-import { feId } from '../admin/academics/serverAcademicData.js'
+import { feId, serverIdOf } from '../admin/academics/serverAcademicData.js'
 import { permissionTypes } from '../admin/academics/permissionData.js'
 import { GradeGrid } from '../admin/academics/Gradebook.jsx'
 import { useUnsavedChanges } from '../admin/academics/useUnsavedChanges.js'
@@ -16,6 +16,7 @@ import recordStyles from '../admin/academics/Students.module.css'
 import navigationStyles from '../../styles/navigation.module.css'
 import { createReportDocument } from '../admin/dashboard/adminReportPdf.js'
 import ReportPreviewModal from '../reports/ReportPreviewModal.jsx'
+import ClassRosterDownload from '../reports/ClassRosterDownload.jsx'
 import { reportColumns, reportTableRows } from '../reports/reportPresentation.js'
 import { useApiToken } from '../../api/useApiToken.js'
 import { toTeacherData, useServerTeacher } from './serverTeacherData.js'
@@ -103,7 +104,7 @@ function Roster({ students, term, classes }) {
   ]} />
 }
 
-function Classes({ data, scope, term, setTerm, query }) {
+function Classes({ data, scope, term, setTerm, query, dto }) {
   const [search, setSearch] = useState('')
   const requested = query.get('classId')
   const [subjectId, setSubjectId] = useState(query.get('subjectId') ?? '')
@@ -115,6 +116,10 @@ function Classes({ data, scope, term, setTerm, query }) {
   const selected = requested ? find(scope.classes, requested) : undefined
   const slots = scope.slots.filter(slot => slot.group.id === selected?.id && (!subjectId || slot.subject.id === subjectId))
   const fullClass = scope.fullClasses.includes(selected)
+  const roster = selected ? scope.students.filter(row => row.classId === selected.id) : []
+  const selectedTerm = dto?.terms.find(row => String(row.number) === term)
+  const server = selected && selectedTerm && { classId: serverIdOf('class', selected.id, selectedTerm.classes), termId: selectedTerm.id }
+  const year = dto && dto.year.startYear + '–' + (dto.year.startYear + 1)
   return <>
     <Heading title="Lớp phụ trách" />
     <section className={styles.dataSurface}>
@@ -140,12 +145,14 @@ function Classes({ data, scope, term, setTerm, query }) {
     {selected && <>
       <div className={recordStyles.studentPage}><div className={recordStyles.dossier}>
         <RecordSection title={'Hồ sơ lớp ' + selected.name}><Facts fields={[
-          ['Khối', selected.level], ['Sĩ số', scope.students.filter(row => row.classId === selected.id).length],
+          ['Khối', selected.level], ['Sĩ số', roster.length],
           ['Giáo viên chủ nhiệm', find(data.teachers, selected.homeroom)?.name ?? 'Chưa phân công'],
         ]} /></RecordSection>
       </div></div>
-      <section className={styles.dataSurface}><AcademicToolbar><h2>Học sinh lớp {selected.name}</h2></AcademicToolbar>
-        <Roster students={scope.students.filter(row => row.classId === selected.id)} term={term} />
+      <section className={styles.dataSurface}><AcademicToolbar align="center" actions={
+        <ClassRosterDownload group={selected} students={roster} term={term} year={year} server={server} />
+      }><h2>Học sinh lớp {selected.name}</h2></AcademicToolbar>
+        <Roster students={roster} term={term} />
       </section>
       <section className={styles.dataSurface}><AcademicToolbar><h2>Bảng điểm lớp {selected.name}</h2></AcademicToolbar>
         <BoardTable slots={slots} term={term} />
@@ -167,7 +174,7 @@ function ResultsTable({ data, student, slots, term, homeroom }) {
   const rows = slots.filter(slot => slot.group.id === student.classId).map(slot => {
     const pair = data.marks[markKey(student.id, slot.subject.id, term)]
     const average = subjectAverage(pair)
-    return { id: slot.subject.id, name: slot.subject.name, shortScore: pair?.[0], periodScore: pair?.[1], average, state: average == null ? 'Chưa đủ điểm' :
+    return { id: slot.subject.id, name: slot.subject.name, shortScore: pair?.[0], periodScore: pair?.[1], finalScore: pair?.[2], average, state: average == null ? 'Chưa đủ điểm' :
       reaches(average, currentRules(data, term).subjectPass) ? 'Đạt' : 'Chưa đạt' }
   })
   const result = homeroom ? semesterResult(data, student.id, term) : null
@@ -177,6 +184,7 @@ function ResultsTable({ data, student, slots, term, homeroom }) {
       { title: 'Môn học', render: (_, row) => <TeacherLink to="grades" query={{ classId: student.classId, subjectId: row.id, semester: term }}>{row.name}</TeacherLink> },
       { title: 'Điểm 15 phút', render: (_, row) => displayScore(row.shortScore) },
       { title: 'Điểm 1 tiết', render: (_, row) => displayScore(row.periodScore) },
+      ...(data.finalTerms?.includes(String(term)) ? [{ title: 'Điểm cuối kỳ', render: (_, row) => displayScore(row.finalScore) }] : []),
       { title: 'Trung bình môn', render: (_, row) => displayScore(row.average) },
       { title: 'Kết quả', dataIndex: 'state' },
     ]} />
@@ -355,7 +363,8 @@ function Profile({ data, profile, scope, term, setTerm }) {
     <div className={recordStyles.studentPage}><div className={recordStyles.dossier}>
       <RecordSection title="Thông tin cá nhân"><Facts fields={ [['Mã giáo viên', profile.id], ['Họ và tên', profile.name]] } /></RecordSection>
       <RecordSection title="Liên hệ và tài khoản"><Facts fields={[
-        ['Email', profile.email], ['Tên đăng nhập', account?.username ?? 'Chưa liên kết tài khoản'],
+        ['Email (cá nhân)', profile.email || '—'], ['Tên đăng nhập', account?.username ?? 'Chưa liên kết tài khoản'],
+        ['Email tài khoản', account?.email || '—'],
       ]} /></RecordSection>
       <RecordSection title="Phân công giảng dạy">
         {teaching.length ? <BoardTable slots={teaching} term={term} showClass /> : <EmptyState title="Chưa có phân công giảng dạy trong học kỳ này" />}
@@ -403,7 +412,7 @@ function TeacherScreen({ route, identity, search }) {
   return <>
     {error && <div ref={alertRef}><Alert type="error" title={error} closable onClose={() => setError('')} /></div>}
     {data.closed && <Alert type="info" showIcon title={`Học kỳ ${term} đã chốt. Bạn chỉ xem được điểm và báo cáo, không sửa được.`} />}
-    <Screen data={data} profile={profile} scope={scope} term={term} setTerm={setTerm} query={query} save={save} />
+    <Screen data={data} profile={profile} scope={scope} term={term} setTerm={setTerm} query={query} save={save} dto={dto} />
   </>
 }
 

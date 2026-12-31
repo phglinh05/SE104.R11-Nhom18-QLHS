@@ -201,14 +201,15 @@ export function saveGradeboard(data, { classId, subjectId, term, draft }) {
     const student = find(data.students, studentId)
     if (!student || classIn(student, term) !== classId) throw new Error('Thành viên lớp đã thay đổi.')
     const values = raw.map(parseScore)
-    if (values.length !== 2 || values.some(value => value !== null && !validScore(value))) throw new Error('Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.')
+    if (values.length !== (data.finalTerms?.includes(String(term)) ? 3 : 2) || values.some(value => value !== null && !validScore(value))) throw new Error('Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.')
     marks[markKey(studentId, subjectId, term)] = values
   }
   return { ...data, marks }
 }
 
 export function subjectAverage(pair) {
-  return pair?.length === 2 && pair.every(validScore) ? (pair[0] + 2 * pair[1]) / 3 : null
+  if (!pair || ![2, 3].includes(pair.length) || !pair.every(validScore)) return null
+  return pair.length === 3 ? (pair[0] + 2 * pair[1] + 3 * pair[2]) / 6 : (pair[0] + 2 * pair[1]) / 3
 }
 
 export function validScore(value) {
@@ -217,7 +218,7 @@ export function validScore(value) {
 
 export function checkGradeDraft(data, { draft, subjectId, term }, baseline) {
   const changed = Object.keys(draft).some(studentId => {
-    const pair = data.marks[markKey(studentId, subjectId, term)] ?? [null, null]
+    const pair = data.marks[markKey(studentId, subjectId, term)] ?? (data.finalTerms?.includes(String(term)) ? [null, null, null] : [null, null])
     return pair.some((value, index) => value !== baseline[studentId]?.[index])
   })
   if (changed) throw new Error('Điểm đã thay đổi ở phiên khác. Hủy bản nháp rồi kiểm tra điểm mới trước khi nhập lại.')
@@ -246,8 +247,8 @@ export function validateStudent(values, students, id, currentYear = new Date().g
     return { field: 'birth', message: `Tuổi tiếp nhận từ ${policy.minAge} đến ${policy.maxAge}.` }
   }
   if (students.some(student => student.id !== id && normalize(student.name) === normalize(values.name) &&
-    student.birth === values.birth && student.gender === values.gender)) {
-    return { field: 'name', message: 'Đã có học sinh trùng họ tên, ngày sinh và giới tính.' }
+    student.birth === values.birth)) {
+    return { field: 'name', message: 'Đã có học sinh trùng họ tên và ngày sinh.' }
   }
   return null
 }

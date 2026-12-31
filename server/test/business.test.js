@@ -15,6 +15,8 @@ test('result arithmetic preserves zero and incomplete sets; pass rule uses the t
   assert.deepEqual(near, { numerator: 1499, denominator: 300 })
   assert.deepEqual(zero, { numerator: 0, denominator: 300 })
   assert.equal(subjectAverage({ Diem15Phut: '0.00', Diem1Tiet: null }), null)
+  assert.equal(subjectAverage({ Diem15Phut: '10.00', Diem1Tiet: '10.00', TinhDiemCuoiKy: 1 }), null)
+  assert.equal(rounded(subjectAverage({ Diem15Phut: '10.00', Diem1Tiet: '10.00', DiemCuoiKy: '0.00', TinhDiemCuoiKy: 1 })), 5)
   assert.equal(semesterAverage([zero, null]), null)
   assert.deepEqual(semesterAverage([zero, near]), { numerator: 1499, denominator: 600 })
   // 4,9967 hiển thị 5 nên được tính đạt; 4,99 hiển thị 4,99 nên chưa đạt
@@ -89,7 +91,19 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       await assert.rejects(bus.students.admit(actor, { ...profile, birth: '2020-01-01' }), { code: 'RULE_VIOLATION' })
       await assert.rejects(bus.students.admit(actor, { ...profile, birth: '2010-02-30' }), { code: 'INVALID_INPUT' })
       admitted = await bus.students.admit(actor, profile)
-      await assert.rejects(bus.students.admit(actor, { ...profile, name: '  hoc sinh kiem thu  ' + f.year }), { code: 'DUPLICATE' })
+      assert.match(admitted.account.email, /@tssis\.edu\.vn$/u)
+      assert.ok(admitted.account.temporaryPassword)
+      await assert.rejects(bus.students.admit(actor, { ...profile, gender: 'Nam', name: '  hoc sinh kiem thu  ' + f.year }), { code: 'DUPLICATE' })
+      const sameName = await bus.students.admit(actor, { ...profile, birth: '2010-06-13', email: '' })
+      assert.notEqual(sameName.account.username, admitted.account.username)
+      assert.equal(sameName.Email, '')
+      const linked = await administrationRepository(db).findAccount(sameName.account.username)
+      const change = { username: linked.TenDangNhap, version: linked.PhienBan, email: 'bus-doi-email-' + f.year + '@tssis.edu.vn' }
+      await assert.rejects(bus.directory.updateAccount(learner, linked.MaTaiKhoan, change), { code: 'FORBIDDEN' })
+      for (const fields of [{ role: 'ADMIN' }, { studentId: admitted.MaHocSinh }, { teacherId: f.teacher }]) {
+        await assert.rejects(bus.directory.updateAccount(actor, linked.MaTaiKhoan, { ...change, ...fields }), { code: 'INVALID_INPUT' })
+      }
+      assert.equal((await bus.directory.updateAccount(actor, linked.MaTaiKhoan, change)).Email, change.email)
       const edited = await bus.students.update(actor, admitted.MaHocSinh, 1, { ...profile, address: 'Fixture cập nhật' })
       assert.equal(edited.PhienBan, 2)
       await assert.rejects(bus.students.profile(learner, admitted.MaHocSinh), { code: 'FORBIDDEN' })
@@ -172,7 +186,7 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       assert.deepEqual(term.students.map(row => row.id).sort(), [learner.profileId, admitted.MaHocSinh].sort())
       assert.deepEqual(term.gradebooks, [{ classId: f.classId, subjectId: f.subjectId, version: gradeVersion }])
       assert.deepEqual(term.grades.find(row => row.studentId === learner.profileId),
-        { classId: f.classId, subjectId: f.subjectId, studentId: learner.profileId, shortScore: '0.00', periodScore: '9.00' })
+        { classId: f.classId, subjectId: f.subjectId, studentId: learner.profileId, shortScore: '0.00', periodScore: '9.00', finalScore: null })
       assert.equal(term.grades.find(row => row.studentId === admitted.MaHocSinh).periodScore, null)
       // replacement là chủ nhiệm: xem được điểm nhưng không có phân công giảng dạy
       const homeroom = (await portal.workspace(replacement)).terms.find(row => row.id === f.termId)
@@ -248,7 +262,7 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
     })
 
     await t.test('accounts are provisioned locked, preserve metadata and reject duplicate and mismatched links', async () => {
-      const input = { username: 'bus-locked-' + f.year, role: 'STUDENT', studentId: admitted.MaHocSinh }
+      const input = { username: 'bus-locked-' + f.year, role: 'STUDENT', studentId: f.students[1] }
       const account = await bus.accounts.createLocked(actor, input)
       assert.equal(Boolean(account.BiKhoa), true)
       assert.equal(Object.hasOwn(account, 'PasswordHash'), false)

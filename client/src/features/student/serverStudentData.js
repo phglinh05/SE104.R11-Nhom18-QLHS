@@ -11,7 +11,7 @@ const yearsOf = dto => [...new Set(dto.terms.map(row => row.yearStart))]
 export function toStudentView(dto, semester, year = dto.terms.find(row => row.termId === dto.termId)?.yearStart) {
   const current = dto.terms.find(row => row.termId === dto.termId)
   const results = (dto.results?.subjects ?? []).map(row => ({
-    id: feId('subject', row.id), name: row.name, shortScore: row.shortScore, periodScore: row.periodScore,
+    id: feId('subject', row.id), name: row.name, shortScore: row.shortScore, periodScore: row.periodScore, finalScore: row.finalScore,
     average: row.average, status: statuses[row.status],
   }))
   const counts = dto.results?.counts ?? { passed: 0, failed: 0, missing: 0 }
@@ -25,6 +25,7 @@ export function toStudentView(dto, semester, year = dto.terms.find(row => row.te
     current: now && { name: now.name, level: now.level, homeroom: now.homeroom ?? undefined },
     year, years: yearsOf(dto), yearResult: dto.yearResult ?? null,
     account: dto.account && { ...dto.account, role: 'STUDENT', locked: false },
+    finalRequired: Boolean(dto.results?.term?.finalRequired),
     closed: Boolean(dto.results?.term?.closed),
     results,
     counts: { pass: counts.passed, fail: counts.failed, missing: counts.missing },

@@ -170,7 +170,7 @@ function TeacherForm({ teacher, save }) {
   }}>
     <div className={styles.fields}>
       <label className={styles.field}>Họ và tên<Input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
-      <label className={styles.field}>Email<Input required type="email" maxLength={150} value={email} onChange={event => setEmail(event.target.value)} /></label>
+      <label className={styles.field}>Email (cá nhân)<Input required type="email" maxLength={150} value={email} onChange={event => setEmail(event.target.value)} /></label>
     </div>
     <div className={styles.actions}><Button htmlType="submit" type="primary" loading={saving}>Lưu hồ sơ</Button>
       <AcademicLink to="teachers" query={teacher ? { teacherId: teacher.id } : undefined}>Hủy</AcademicLink></div>
@@ -185,6 +185,8 @@ export function Faculty({ route, data, save, query, dto, reload }) {
   const teacher = find(data.teachers, id)
   const view = query.get('view')
   const teaching = Object.entries(data.assignments).filter(([key, value]) => value && key.endsWith('/' + term))
+  const accountEmails = new Map((data.accounts ?? []).filter(account => account.role === 'TEACHER')
+    .map(account => [account.profileId, account.email]))
   if (id && !teacher) return <NoResults>Không tìm thấy giáo viên</NoResults>
   if (view === 'new' || view === 'edit' && teacher) return <>
     <Heading title={teacher ? 'Chỉnh sửa hồ sơ giáo viên' : 'Thêm giáo viên'} />
@@ -199,7 +201,9 @@ export function Faculty({ route, data, save, query, dto, reload }) {
           teachers: current.teachers.map(row => row.id === id ? { ...row, active: !isActive(row) } : row) }))}>
         <Button danger={isActive(teacher)}>{isActive(teacher) ? 'Ngừng hoạt động' : 'Hoạt động lại'}</Button>
       </Popconfirm></>}>
-      <p>{teacher.id} · {teacher.email} · {isActive(teacher) ? 'Đang hoạt động' : 'Ngừng hoạt động'}</p>
+      <p>{teacher.id} · {isActive(teacher) ? 'Đang hoạt động' : 'Ngừng hoạt động'}</p>
+      <p>Email (cá nhân): {teacher.email}</p>
+      {dto && <p>Email tài khoản: {accountEmails.get(id) || 'Chưa cấp tài khoản'}</p>}
     </Heading>
     <section className={styles.dataSurface}>
       <AcademicToolbar actions={<AcademicLink to="teacherAssignments" query={{ view: 'homeroom' }}>Phân công chủ nhiệm</AcademicLink>}><h2>Lớp chủ nhiệm</h2></AcademicToolbar>
@@ -222,7 +226,8 @@ export function Faculty({ route, data, save, query, dto, reload }) {
     {dto && <TeacherPermissions teacher={teacher} data={data} dto={dto} reload={reload} term={term} />}
     <AcademicLink to="teachers">Về hồ sơ giáo viên</AcademicLink>
   </>
-  const roster = data.teachers.filter(row => normalize(row.name + ' ' + row.id + ' ' + row.email).includes(normalize(search)))
+  const roster = data.teachers.filter(row => normalize([row.name, row.id, row.email, accountEmails.get(row.id)].join(' '))
+    .includes(normalize(search)))
   return <>
     <Heading title="Hồ sơ giáo viên" actions={<AcademicLink primary to="teachers" query={{ view: 'new' }}>Thêm giáo viên</AcademicLink>} />
     <section className={styles.dataSurface}>
@@ -230,13 +235,14 @@ export function Faculty({ route, data, save, query, dto, reload }) {
         <SearchField label="Tìm giáo viên" placeholder="Tên, mã hoặc email" value={search} onChange={event => setSearch(event.target.value)} />
         <SelectField label="Học kỳ" value={term} onChange={event => setTerm(event.target.value)}><SemesterOptions /></SelectField>
       </AcademicToolbar>
-      <AcademicLedger rowKey="id" scroll={{ x: 680 }} dataSource={roster}
+      <AcademicLedger rowKey="id" scroll={{ x: dto ? 1170 : 680 }} dataSource={roster}
         emptyText={data.teachers.length ? 'Không tìm thấy giáo viên phù hợp với bộ lọc' : 'Chưa có hồ sơ giáo viên'}
         pagination={{ pageSize: 10, hideOnSinglePage: true }} columns={[
         { title: 'STT', width: 55, render: (_, row, i) => i + 1, align: 'right' },
         { title: 'Mã giáo viên', dataIndex: 'id', width: 100, className: styles.identifier },
         { title: 'Họ và tên', className: styles.recordName, sorter: (a, b) => a.name.localeCompare(b.name, 'vi'), render: (_, row) => <AcademicLink to="teachers" query={{ teacherId: row.id, semester: term }}>{row.name}</AcademicLink> },
-        { title: 'Email', dataIndex: 'email' },
+        ...(dto ? [{ title: 'Email tài khoản', render: (_, row) => accountEmails.get(row.id) || 'Chưa cấp tài khoản' }] : []),
+        { title: 'Email (cá nhân)', dataIndex: 'email' },
         { title: 'Trạng thái', render: (_, row) => isActive(row) ? 'Đang hoạt động' : 'Ngừng hoạt động' },
         { title: 'Lớp chủ nhiệm', render: (_, row) => data.classes.find(group => group.homeroom === row.id)?.name ?? '—' },
         { title: 'Phân công giảng dạy', align: 'right', render: (_, row) => teaching.filter(([, value]) => value === row.id).length },

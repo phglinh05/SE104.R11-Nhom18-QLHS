@@ -28,6 +28,10 @@ export function administrationRepository(db) {
     findAccount(username) {
       return first(`SELECT ${accountColumns} FROM TAIKHOAN WHERE TenDangNhapChuan=?`, [username.trim().toLowerCase()])
     },
+    async accountAddressTaken(username, email) {
+      return Boolean(await first('SELECT MaTaiKhoan FROM TAIKHOAN WHERE BINARY TenDangNhapChuan=BINARY ? OR BINARY LOWER(TRIM(Email))=BINARY ? LIMIT 1',
+        [username, email]))
+    },
     findAccountById(id, lock = false) {
       if (lock) requireTransaction(db)
       return first(`SELECT ${accountColumns} FROM TAIKHOAN WHERE MaTaiKhoan=?${lock ? ' FOR SHARE' : ''}`, [id])
@@ -80,8 +84,6 @@ export function administrationRepository(db) {
     async updateTeacher({ id, version, name, email, active }) {
       await conditional('UPDATE GIAOVIEN SET HoTen=?,Email=?,HoatDong=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=? AND PhienBan=?',
         [name, email, active, id, version])
-      await db.execute('UPDATE TAIKHOAN SET Email=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=? AND BINARY Email <> BINARY ?',
-        [email, id, email])
     },
     currentPolicy(lock = '') {
       if (lock) requireTransaction(db)
@@ -99,6 +101,16 @@ export function administrationRepository(db) {
       return conditional('UPDATE TAIKHOAN SET BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?', [locked, id, version])
     },
     // User app chỉ được ghi PasswordHash, không đọc lại được.
+    async updateOwnName(actor, name) {
+      requireTransaction(db)
+      if (actor.role === 'ADMIN') {
+        await db.execute('UPDATE TAIKHOAN SET HoTenAdmin=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=?', [name, actor.accountId])
+      } else if (actor.role === 'TEACHER') {
+        await db.execute('UPDATE GIAOVIEN SET HoTen=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=?', [name, actor.profileId])
+      } else {
+        await db.execute('UPDATE HOCSINH SET HoTen=?,PhienBan=PhienBan+1 WHERE MaHocSinh=?', [name, actor.profileId])
+      }
+    },
     setPassword(id, version, hash, locked) {
       return conditional('UPDATE TAIKHOAN SET PasswordHash=?,BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?',
         [hash, locked, id, version])

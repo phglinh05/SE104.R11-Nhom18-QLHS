@@ -4,7 +4,7 @@ Các thay đổi liên quan đến năm, kỳ, roster, độ chính xác và sna
 
 Các hợp đồng repository đã triển khai và kết quả MySQL nằm trong [Nền tảng Phase 12.2](DATABASE_FOUNDATION.md#hợp-đồng-dal-cho-phase-123). Inventory này tiếp tục mô tả endpoint nghiệp vụ đề xuất.
 
-Phase 12.1 Review. Endpoint, model và tên service/repository dưới đây là đề xuất để review. Backend hiện đã có `GET /api/health`. Phạm vi phân quyền lấy từ [ma trận quyền](design/ROLE_PERMISSION_MATRIX.md) và [audit tích hợp](design/FRONTEND_INTEGRATION_AUDIT.md). Chi tiết cột SQL, quyết định dữ liệu và giao dịch xem [Database & Backend Audit](DATABASE_BACKEND_AUDIT.md).
+Phần đầu tài liệu ghi đề xuất ban đầu của Phase 12.1. Các phần hợp đồng đã triển khai nằm bên dưới. Xem [ma trận quyền](design/ROLE_PERMISSION_MATRIX.md), [từ điển dữ liệu](DATABASE_DATA_DICTIONARY.md) và [quyết định thiết kế](DATABASE_DESIGN_DECISIONS.md).
 
 ## Quy ước dùng chung
 

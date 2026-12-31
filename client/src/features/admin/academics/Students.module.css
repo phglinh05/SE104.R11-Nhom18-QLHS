@@ -91,6 +91,11 @@
 .formActions { padding: var(--space-16) var(--student-gutter); }
 .resultsToolbar { margin-block-end: var(--space-12); }
 .reportLink { margin-block-start: var(--space-12); }
+.printResults { width: 100%; border-collapse: collapse; }
+.printResults :is(th, td) { text-align: start; border-block-end: var(--border-width) solid var(--color-border); padding: var(--space-4); }
+.printResults :is(th, td):last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.printResults tr { break-inside: avoid; }
+.classDetails { display: grid; justify-items: start; gap: var(--space-12); }
 
 @container workspace (max-width: 43rem) {
   .studentPage { --student-section-columns: minmax(0, 1fr); }
@@ -100,4 +105,18 @@
 @container workspace (max-width: 25rem) {
   .views { gap: 0 var(--space-12); }
   .fields, .definition { grid-template-columns: minmax(0, 1fr); }
+}
+.importControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-12);
+}
+
+.importFileName {
+  align-self: flex-end;
+  align-content: center;
+  min-height: var(--control-height, 40px);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

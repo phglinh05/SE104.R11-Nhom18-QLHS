@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Checkbox, Popconfirm, message } from 'antd'
+import { Alert, Button, Checkbox, Popconfirm, Select, message } from 'antd'
 import { apiMessage, http } from '../../../api/http.js'
 import { AcademicLedger, AcademicLink, AcademicToolbar, SelectField } from './academicUi.jsx'
 import { find, isClosedTerm, slotKey } from './academicData.js'
@@ -29,9 +29,11 @@ function PermissionForm({ teacher, data, dto, term, onSubmit, onClose }) {
 
   return <form className={styles.paperForm} aria-label="Cấp quyền bổ sung" onSubmit={submit}>
     <div className={styles.fields}>
-      <SelectField label="Loại quyền" value={type} onChange={event => setType(event.target.value)}>
-        {Object.entries(permissionTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </SelectField>
+      <div className={styles.field}>
+        <span>Loại quyền</span>
+        <Select aria-label="Loại quyền" value={type} onChange={setType}
+          options={Object.entries(permissionTypes).map(([value, label]) => ({ value, label }))} />
+      </div>
       <SelectField label="Lớp" value={classId} onChange={event => { setClassId(event.target.value); setSubjectIds([]) }}>
         <option value="">Chọn lớp</option>
         {data.classes.filter(row => row.active !== false).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}

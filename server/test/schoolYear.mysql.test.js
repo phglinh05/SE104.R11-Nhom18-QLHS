@@ -198,7 +198,14 @@ test('Admin: lớp, môn, chuyển lớp và năm học mới trên MySQL', { sk
       const [[{ n: subjects }]] = await db.execute('SELECT COUNT(*) AS n FROM MONHOCKY WHERE MaHocKy=? AND TinhVaoTongKet=1', [second.id])
       assert.ok(subjects >= 1)
       await db.execute('UPDATE MONHOCKY SET TinhVaoTongKet=(MaMonHoc=?) WHERE MaHocKy IN (?,?)', [f.subjectId, first.id, second.id])
-      for (const term of [first, second]) await grade(group.MaLop, term.id, senior, '6', '6')
+      for (const term of [first, second]) {
+        assert.equal(term.finalRequired, true)
+        await during.grades.save(actor, { classId: group.MaLop, termId: term.id, subjectId: f.subjectId, version: 0,
+          grades: [{ studentId: senior, shortScore: '4', periodScore: '7', finalScore: '6' }] })
+        const result = await during.studentPortal.results(actor, senior, term.id)
+        assert.equal(result.subjects[0].average, 6)
+        assert.equal(result.subjects[0].finalScore, 6)
+      }
       await bus.administration.assign(actor, { type: 'teaching', classId: group.MaLop, termId: first.id, subjectId: f.subjectId, teacherId: f.teacher })
       const [login] = await db.execute("INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaGiaoVien) VALUES (?,?,'TEACHER',?)",
         ['chot-gv-' + f.year, 'chot-gv-' + f.year + '@example.test', f.teacher])
