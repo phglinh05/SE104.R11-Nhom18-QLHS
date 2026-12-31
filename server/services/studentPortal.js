@@ -1,5 +1,5 @@
 import { fail, id, required } from './foundation.js'
-import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
+import { provisionalStatus, publicScoreTypes, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
 import { pickTerm, pickYear } from './adminDirectory.js'
 import { judgeStudents } from './schoolYear.js'
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
@@ -27,14 +27,11 @@ async function resultsFor({ academic, admin }, studentId, termId) {
   const term = required(await academic.findTerm(id(termId, 'term')), 'Term not found')
   const policy = termPolicy(term, await admin.currentPolicy())
   const rows = await academic.results(studentId, termId)
-  const averages = rows.map(subjectAverage)
+  const averages = rows.map(row => subjectAverage(row, term.LoaiDiem))
   const subjects = rows.map((row, index) => ({
     id: row.MaMonHoc,
     name: row.TenMonHoc,
-    shortScore: toNumber(row.Diem15Phut),
-    periodScore: toNumber(row.Diem1Tiet),
-    finalScore: toNumber(row.DiemCuoiKy),
-    shortScores: row.CacDiem15Phut, periodScores: row.CacDiem1Tiet,
+    scores: Object.fromEntries(Object.entries(row.Diem).map(([code, list]) => [code, list.map(toNumber)])),
     average: rounded(averages[index]),
     status: provisionalStatus(averages[index], policy),
   }))
@@ -42,7 +39,7 @@ async function resultsFor({ academic, admin }, studentId, termId) {
   const counts = { passed: 0, failed: 0, missing: 0 }
   for (const subject of subjects) counts[subject.status]++
   return {
-    term: { id: term.MaHocKy, number: term.SoKy, finalRequired: Boolean(term.TinhDiemCuoiKy), multiScores: Boolean(term.TinhDiemCuoiKy && term.NhieuCotDiem), yearStart: term.NamBatDau, closed: Boolean(term.DaChot) },
+    term: { id: term.MaHocKy, number: term.SoKy, scoreTypes: publicScoreTypes(term.LoaiDiem), yearStart: term.NamBatDau, closed: Boolean(term.DaChot) },
     policy: { subjectPass: Number(policy.subjectPass), semesterPass: Number(policy.semesterPass) },
     subjects,
     counts,
@@ -54,7 +51,7 @@ function progressOf(results) {
   return {
     total: results.subjects.length,
     complete: results.subjects.filter(subject => subject.average !== null).length,
-    entered: results.subjects.filter(subject => subject.shortScore !== null || subject.periodScore !== null || subject.finalScore !== null || [subject.shortScores, subject.periodScores].some(scores => scores?.some(value => value != null && value !== '-'))).length,
+    entered: results.subjects.filter(subject => Object.values(subject.scores).some(list => list.some(value => value !== null))).length,
   }
 }
 

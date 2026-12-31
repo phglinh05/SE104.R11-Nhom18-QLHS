@@ -1,4 +1,4 @@
-import { boardStatus, classIn, countedIn, currentRules, gradeLevels, hasFinished, isClosedTerm, markKey, reaches, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
+import { boardStatus, classIn, countedIn, currentRules, gradeLevels, hasFinished, isClosedTerm, markKey, reaches, scoreTypesOf, semesterResult, slotKey, subjectAverage } from '../academics/academicData.js'
 
 export const semesters = [1, 2]
 export const grades = gradeLevels.map(Number)
@@ -7,6 +7,7 @@ export function dashboardData(data, semester, grade = 'all') {
   const term = String(semester)
   const { subjectPass } = currentRules(data, term)
   const closed = isClosedTerm(data, term)
+  const types = scoreTypesOf(data, term)
   const groups = data.classes.filter(group => grade === 'all' || group.level === String(grade))
   const groupIds = new Set(groups.map(group => group.id))
   // Học sinh đã hoàn thành lớp 12 ở năm trước không còn thuộc năm học đang xem.
@@ -23,8 +24,8 @@ export function dashboardData(data, semester, grade = 'all') {
       const marks = students.filter(row => classIn(row, term) === group.id)
         .map(row => data.marks[markKey(row.id, subject.id, term)])
       if (!marks.length) continue
-      const averages = marks.map(subjectAverage)
-      const status = boardStatus(marks)
+      const averages = marks.map(mark => subjectAverage(mark, types))
+      const status = boardStatus(marks, types)
       stats[status]++
       for (const average of averages) stats[average === null ? 'missing' : reaches(average, subjectPass) ? 'pass' : 'fail']++
     }

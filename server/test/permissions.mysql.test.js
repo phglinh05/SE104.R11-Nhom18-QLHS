@@ -29,7 +29,7 @@ test('quyền bổ sung cho giáo viên và cấp mật khẩu', { skip: !proces
     const student = f.students[0]
     await bus.students.enroll(actor, f.classId, f.termId, [student])
     const slot = { classId: f.classId, termId: f.termId, subjectId: f.subjectId }
-    const grades = [{ studentId: student, shortScore: '7', periodScore: '8' }]
+    const grades = [{ studentId: student, scores: { '15PHUT': ['7'], '1TIET': ['8'] } }]
     const grant = (type, extra = {}) => bus.teacherPermissions.grant(actor, { teacherId: f.teacher, classId: f.classId, termId: f.termId, type,
       subjectIds: type === 'viewClass' ? undefined : [f.subjectId], ...extra })
     const mine = async () => (await bus.teacherPortal.workspace(teacher)).terms.find(row => row.id === f.termId)
@@ -59,7 +59,7 @@ test('quyền bổ sung cho giáo viên và cấp mật khẩu', { skip: !proces
       const view = await mine()
       assert.deepEqual(view.permissions, [{ id: permissionId, classId: f.classId, subjectId: f.subjectId, type: 'editGrades' }])
       assert.deepEqual(view.classes.map(item => item.id), [f.classId])
-      assert.deepEqual(view.grades.map(item => item.periodScore), ['8.00'])
+      assert.deepEqual(view.grades.map(item => item.scores['1TIET']), [['8.00']])
       assert.deepEqual((await bus.students.search(teacher, { termId: f.termId, classId: f.classId })).map(item => item.MaHocSinh), [student])
       await assert.rejects(bus.reports.preview(teacher, { type: 'semester', termId: f.termId, classId: f.classId }), { code: 'FORBIDDEN' })
       assert.deepEqual((await bus.directory.snapshot(actor)).permissions, [row])

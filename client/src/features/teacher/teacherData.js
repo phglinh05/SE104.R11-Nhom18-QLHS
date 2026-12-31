@@ -1,4 +1,4 @@
-import { boardStatus, find, isClosedTerm, markKey, saveGradeboard, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
+import { boardStatus, find, isClosedTerm, markKey, saveGradeboard, scoreTypesOf, semesters, slotKey, subjectAverage } from '../admin/academics/academicData.js'
 
 // Phạm vi của giáo viên: phân công giảng dạy, lớp chủ nhiệm và quyền bổ sung do Admin cấp.
 // `homerooms` chỉ gồm lớp chủ nhiệm; `fullClasses` thêm các lớp được cấp quyền xem cả lớp.
@@ -6,6 +6,7 @@ import { boardStatus, find, isClosedTerm, markKey, saveGradeboard, semesters, sl
 export function teacherScope(data, teacherId, term) {
   const homerooms = data.classes.filter(group => group.homeroom === teacherId)
   const permissions = data.permissions ?? []
+  const types = scoreTypesOf(data, term)
   const viewed = new Set(permissions.filter(row => row.type === 'viewClass').map(row => row.classId))
   const fullClasses = data.classes.filter(group => homerooms.includes(group) || viewed.has(group.id))
   const classIds = new Set(fullClasses.map(group => group.id))
@@ -42,7 +43,7 @@ export function teacherScope(data, teacherId, term) {
     slots: slots.map(slot => {
       const roster = students.filter(student => student.classId === slot.group.id)
       const marks = roster.map(student => data.marks[markKey(student.id, slot.subject.id, term)])
-      return { ...slot, roster, state: boardStatus(marks), completed: marks.filter(pair => subjectAverage(pair) != null).length }
+      return { ...slot, roster, state: boardStatus(marks, types), completed: marks.filter(mark => subjectAverage(mark, types) != null).length }
     }),
   }
 }

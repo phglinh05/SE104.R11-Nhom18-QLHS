@@ -1,5 +1,5 @@
 import { http } from '../../../api/http.js'
-import { gradePayload, markFromDto, markKey, slotKey } from './academicData.js'
+import { gradePayload, markFromDto, markKey, scoreTypesOf, slotKey, toScoreTypes } from './academicData.js'
 
 // Chuyển dữ liệu máy chủ (GET /api/admin/snapshot) sang đúng dạng `data` mà các màn Admin đang dùng,
 // và chuyển thay đổi trên `data` thành các lệnh gọi API. Nhờ vậy giao diện giữ nguyên.
@@ -48,9 +48,10 @@ const termClasses = (dto, student) => Object.fromEntries(Object.entries(student.
 export function toAcademicData(dto) {
   const classOf = id => feId('class', id)
   const marks = {}
+  const scoreTypes = Object.fromEntries(dto.terms.map(term => [String(term.number), toScoreTypes(term.scoreTypes)]))
   for (const row of dto.grades) {
     marks[markKey(feId('student', row.studentId), feId('subject', row.subjectId), termNumber(dto, row.termId))] =
-      markFromDto(row, dto.terms.find(term => term.id === row.termId))
+      markFromDto(row, scoreTypes[termNumber(dto, row.termId)])
   }
   const assignments = {}
   for (const row of dto.teaching) {
@@ -60,9 +61,9 @@ export function toAcademicData(dto) {
   }
   return {
     regulations: { minAge: dto.policy.minAge, maxAge: dto.policy.maxAge, capacity: dto.policy.capacity,
-      subjectPass: number(dto.policy.subjectPass), semesterPass: number(dto.policy.semesterPass) },
-    multiScoreTerms: dto.terms.filter(term => term.multiScores).map(term => String(term.number)),
-    finalTerms: dto.terms.filter(term => term.finalRequired).map(term => String(term.number)),
+      minScore: number(dto.policy.minScore), maxScore: number(dto.policy.maxScore),
+      subjectPass: number(dto.policy.subjectPass), semesterPass: number(dto.policy.semesterPass), scoreTypes: toScoreTypes(dto.policy.scoreTypes) },
+    scoreTypes,
     closedTerms: dto.terms.filter(row => row.closed).map(row => String(row.number)),
     termRules: Object.fromEntries(dto.terms.filter(row => row.closed)
       .map(row => [String(row.number), { subjectPass: number(row.subjectPass), semesterPass: number(row.semesterPass) }])),
@@ -106,9 +107,12 @@ export async function pushChanges(before, after, dto) {
   const known = (list, id) => list.some(row => row.id === id)
 
   const rules = after.regulations
-  if (rules && !same(before.regulations, rules, ['minAge', 'maxAge', 'capacity', 'subjectPass', 'semesterPass'])) {
-    await http.put('/regulations', { ...rules, subjectPass: scoreText(rules.subjectPass),
-      semesterPass: scoreText(rules.semesterPass), version: dto.policy.version })
+  const typeInput = list => (list ?? []).map(({ code, columns, weight }) => ({ code, columns, weight: scoreText(weight) }))
+  if (rules && (!same(before.regulations, rules, ['minAge', 'maxAge', 'capacity', 'minScore', 'maxScore', 'subjectPass', 'semesterPass']) ||
+    JSON.stringify(typeInput(before.regulations?.scoreTypes)) !== JSON.stringify(typeInput(rules.scoreTypes)))) {
+    await http.put('/regulations', { ...rules, minScore: scoreText(rules.minScore), maxScore: scoreText(rules.maxScore),
+      subjectPass: scoreText(rules.subjectPass), semesterPass: scoreText(rules.semesterPass),
+      scoreTypes: typeInput(rules.scoreTypes), version: dto.policy.version })
   }
 
   for (const subject of after.subjects) {
@@ -204,9 +208,9 @@ export async function pushChanges(before, after, dto) {
 
   const boards = new Map()
   for (const mark of new Set([...Object.keys(before.marks), ...Object.keys(after.marks)])) {
-    const old = before.marks[mark] ?? [null, null]
-    const next = after.marks[mark] ?? [null, null]
-    if (JSON.stringify(old) === JSON.stringify(next)) continue
+    const old = before.marks[mark] ?? []
+    const next = after.marks[mark] ?? []
+    if (JSON.stringify(old) === JSON.stringify(next) || [...old, ...next].every(value => value == null)) continue
     const [studentKey, subjectKey, term] = mark.split('/')
     const termId = termIdOf(dto, term)
     const studentId = serverIdOf('student', studentKey, dto.students, created)
@@ -215,7 +219,7 @@ export async function pushChanges(before, after, dto) {
     const subjectId = serverIdOf('subject', subjectKey, dto.subjects, created)
     const board = [classId, termId, subjectId].join('/')
     const entries = boards.get(board) ?? []
-    entries.push({ studentId, ...gradePayload(next, scoreText) })
+    entries.push({ studentId, ...gradePayload(next, scoreTypesOf(after, term), scoreText) })
     boards.set(board, entries)
   }
   for (const [board, entries] of boards) {

@@ -3,7 +3,7 @@ import { reportRepository } from '../repositories/reports.js'
 import { teacherPortalRepository } from '../repositories/teacherPortal.js'
 import { pickTerm, pickYear } from './adminDirectory.js'
 import { required, teacherScope } from './foundation.js'
-import { termPolicy } from './results.js'
+import { publicScoreTypes, termPolicy } from './results.js'
 import { publicPermission } from './teacherPermissions.js'
 
 // Dữ liệu các màn Giáo viên (Tổng quan, Lớp phụ trách, Học sinh, Bảng điểm). Chỉ đọc.
@@ -33,7 +33,7 @@ async function reportsFor(db, term, homeroomIds, slots) {
 }
 
 async function termView(context, term, current) {
-  const base = { id: term.MaHocKy, number: term.SoKy, finalRequired: Boolean(term.TinhDiemCuoiKy), multiScores: Boolean(term.TinhDiemCuoiKy && term.NhieuCotDiem), closed: Boolean(term.DaChot), policy: termPolicy(term, current) }
+  const base = { id: term.MaHocKy, number: term.SoKy, scoreTypes: publicScoreTypes(term.LoaiDiem), closed: Boolean(term.DaChot), policy: termPolicy(term, current) }
   const scope = await teacherScope(context, term.MaHocKy)
   const homeroomIds = scope.homerooms.map(row => row.MaLop)
   const classIds = [...new Set([...homeroomIds, ...scope.slots.map(slot => slot.MaLop)])]
@@ -52,7 +52,7 @@ async function termView(context, term, current) {
     gradebooks: (await repo.gradebooks(term.MaHocKy, classIds)).filter(readable)
       .map(row => ({ classId: row.MaLop, subjectId: row.MaMonHoc, version: row.PhienBan })),
     grades: (await repo.grades(term.MaHocKy, classIds)).filter(readable).map(row => ({ classId: row.MaLop, subjectId: row.MaMonHoc,
-      studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet, finalScore: row.DiemCuoiKy, shortScores: row.CacDiem15Phut, periodScores: row.CacDiem1Tiet })),
+      studentId: row.MaHocSinh, scores: row.Diem })),
     permissions: scope.grants.map(publicPermission).map(({ id, classId, subjectId, type }) => ({ id, classId, subjectId, type })),
     reports: await reportsFor(context.db, term, homeroomIds, scope.slots),
   }
@@ -76,7 +76,8 @@ export function teacherPortalServices(run, clock = today) {
           account: { username: account.TenDangNhap, email: account.Email },
           year: { id: year.MaNamHoc, startYear: year.NamBatDau },
           currentTermId: pickTerm(terms, clock())?.MaHocKy ?? null,
-          policy: { subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy },
+          policy: { subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy,
+            minScore: policy.DiemToiThieu, maxScore: policy.DiemToiDa },
           terms: views,
         }
       })

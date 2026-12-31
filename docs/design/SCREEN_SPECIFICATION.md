@@ -24,7 +24,7 @@ Workspace sai vai trò trong dev hiển thị màn hình từ chối truy cập 
 | YC1 · Tiếp nhận học sinh | Nhập từng hồ sơ hoặc import Excel, kiểm tra tuổi, in hoặc lưu PDF | Biểu mẫu học vụ và xem trước từng dòng | Ở phiên thật, tạo hồ sơ và tài khoản học sinh trong cùng giao dịch |
 | YC2 · Lập danh sách lớp | BM2, chọn lớp, xếp học sinh, kiểm tra sĩ số tối đa, lưu danh sách. In ngoài phạm vi | Sổ lớp và xếp lớp hai vùng | IMPLEMENTED UI và dữ liệu demo |
 | Hồ sơ học sinh | Tìm theo mã, họ tên, lớp. Xem điểm theo học kỳ trong hồ sơ cá nhân | Hồ sơ học vụ Swiss Editorial | IMPLEMENTED UI và dữ liệu demo. Phase 10.2 bỏ BM3 độc lập khỏi phạm vi sản phẩm |
-| YC4 · Nhận bảng điểm môn | BM4, chọn lớp/môn/học kỳ, nhập điểm 15 phút và 1 tiết, hiện TB môn, kiểm tra 0–10. Giữ trạng thái điểm chưa nhập | Sổ bảng điểm và lưới nhập điểm | IMPLEMENTED UI và dữ liệu demo |
+| YC4 · Nhận bảng điểm môn | BM4, chọn lớp/môn/học kỳ, nhập điểm 15 phút, 1 tiết và cuối kỳ theo số cột của quy định, hiện TB môn, kiểm tra theo điểm tối thiểu và tối đa. Giữ trạng thái điểm chưa nhập | Sổ bảng điểm và lưới nhập điểm | IMPLEMENTED UI và dữ liệu demo |
 | YC5.1 · Tổng kết môn | BM5.1, lập, lưu, xem lại, in hoặc lưu PDF. Lập mới giữ nguyên bản đã lưu | Văn bản học vụ và kho lưu trữ chung | IMPLEMENTED UI và dữ liệu demo |
 | YC5.2 · Tổng kết học kỳ | BM5.2, lập, lưu, xem lại, in hoặc lưu PDF. Lập mới giữ nguyên bản đã lưu | Văn bản học vụ và kho lưu trữ chung | IMPLEMENTED UI và dữ liệu demo |
 | YC6 · Thay đổi quy định | Tuổi, sĩ số và lớp học, môn học, điểm đạt môn, điểm đạt học kỳ | Trang cấu hình | IMPLEMENTED UI và dữ liệu demo |

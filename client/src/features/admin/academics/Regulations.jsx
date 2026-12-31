@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Alert, Button, Input } from 'antd'
 import { AcademicLink, Heading, SelectField } from './academicUi.jsx'
-import { classesOver, currentRules, find, gradeLevels, newId, regulationErrors, saveClassDefinition, saveRegulations, semesters } from './academicData.js'
+import { averageFormula, classesOver, currentRules, displayScore, find, gradeLevels, newId, regulationErrors, saveClassDefinition, saveRegulations, semesters } from './academicData.js'
 import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
 import styles from './SystemAdministration.module.css'
 import shared from './Academics.module.css'
 
-const labels = { minAge: 'Tuổi tối thiểu', maxAge: 'Tuổi tối đa', capacity: 'Sĩ số tối đa', subjectPass: 'Điểm đạt môn', semesterPass: 'Điểm đạt học kỳ' }
+const labels = { minAge: 'Tuổi tối thiểu', maxAge: 'Tuổi tối đa', capacity: 'Sĩ số tối đa',
+  minScore: 'Điểm tối thiểu', maxScore: 'Điểm tối đa', subjectPass: 'Điểm đạt môn', semesterPass: 'Điểm đạt học kỳ' }
 
 function Section({ title, children }) {
   return <section className={styles.section}><h2>{title}</h2><div>{children}</div></section>
@@ -20,8 +21,14 @@ export function Regulations({ data, save }) {
   const [feedback, setFeedback] = useState('')
   const [classDraft, setClassDraft] = useState(null)
   const [submit, saving] = useSaving(save)
-  const values = Object.fromEntries(Object.keys(labels).map(key => [key, draft[key] === '' ? NaN : Number(draft[key] ?? policy[key])]))
-  const changed = Object.keys(labels).filter(key => values[key] !== policy[key])
+  const names = { ...labels, ...Object.fromEntries(policy.scoreTypes.flatMap(({ code, name }) =>
+    [['columns-' + code, name + ' · Số cột'], ['weight-' + code, name + ' · Hệ số']])) }
+  const applied = { ...policy, ...Object.fromEntries(policy.scoreTypes.flatMap(({ code, columns, weight }) =>
+    [['columns-' + code, columns], ['weight-' + code, weight]])) }
+  const values = Object.fromEntries(Object.keys(names).map(key => [key, draft[key] === '' ? NaN : Number(draft[key] ?? applied[key])]))
+  values.scoreTypes = policy.scoreTypes.map(row => ({ ...row, columns: values['columns-' + row.code], weight: values['weight-' + row.code] }))
+  const changed = Object.keys(names).filter(key => values[key] !== applied[key])
+  const moreColumns = policy.scoreTypes.some((row, index) => values.scoreTypes[index].columns > row.columns)
   const errors = regulationErrors(values)
   const classOriginal = find(data.classes, classDraft?.id)
   const classDirty = classDraft && (classDraft.name !== (classOriginal?.name ?? '') || classDraft.level !== (classOriginal?.level ?? gradeLevels[0]))
@@ -30,13 +37,14 @@ export function Regulations({ data, save }) {
   const blocked = exceeding.length > 0 && values.capacity < policy.capacity
 
   function field(key) {
-    const isScore = key.endsWith('Pass')
-    return <label className={shared.field} key={key}>{labels[key]}
-      <Input type="number" min={isScore ? 0 : 1} max={isScore ? 10 : undefined} step={isScore ? 'any' : 1}
-        value={draft[key] ?? policy[key]} status={errors[key] ? 'error' : undefined}
+    const isScore = /Pass$|Score$|^weight-/.test(key)
+    const isColumns = key.startsWith('columns-')
+    return <label className={shared.field} key={key}>{names[key]}
+      <Input type="number" min={isScore || isColumns ? 0 : 1} max={isScore || isColumns ? 10 : undefined} step={isScore ? 'any' : 1}
+        value={draft[key] ?? applied[key]} status={errors[key] ? 'error' : undefined}
         aria-invalid={Boolean(errors[key])} aria-describedby={'rule-' + key}
         onChange={event => { setDraft({ ...draft, [key]: event.target.value }); setReview(false); setFeedback('') }} />
-      <small id={'rule-' + key}>{errors[key] || 'Đang áp dụng: ' + policy[key]}</small>
+      <small id={'rule-' + key}>{errors[key] || 'Đang áp dụng: ' + applied[key]}</small>
     </label>
   }
 
@@ -87,16 +95,22 @@ export function Regulations({ data, save }) {
         <p>{data.subjects.filter(subject => subject.active).map(subject => subject.name).join(', ') || 'Chưa có môn đang áp dụng.'}</p>
         <AcademicLink to="subjects">Quản lý danh mục môn học</AcademicLink>
       </Section>
+      <Section title="Điểm số và hệ số">
+        <div className={styles.accountFields}>{field('minScore')}{field('maxScore')}
+          {policy.scoreTypes.map(({ code }) => ['columns-', 'weight-'].map(prefix => field(prefix + code)))}</div>
+        <p>Số cột là số lần kiểm tra của mỗi môn trong một học kỳ. Nhập 0 nếu không dùng loại điểm đó. Cột đã có điểm thì không giảm được.</p>
+      </Section>
       <Section title="Đánh giá kết quả học tập">
         <div className={styles.fields}>{field('subjectPass')}{field('semesterPass')}</div>
-        <p>TB môn = (Điểm 15 phút + 2 × Điểm 1 tiết + 3 × Điểm cuối kỳ) / 6.</p>
-        <p>Học kỳ đã chốt trước khi đổi công thức giữ cách tính cũ. Học kỳ áp dụng công thức mới cần đủ cả ba điểm.</p>
+        {!Object.keys(errors).length && <p>{averageFormula(values.scoreTypes)}</p>}
+        <p>Còn cột chưa có điểm thì môn đó chưa có điểm trung bình. Điểm 0 vẫn được tính.</p>
         <p>TB học kỳ là trung bình cộng TB môn của các môn áp dụng khi đã đủ điểm.</p>
-        <p>TB được làm tròn 2 chữ số thập phân, xét đạt theo số đã làm tròn. Học kỳ đã chốt giữ điểm đạt tại lúc chốt.</p>
+        <p>TB được làm tròn 2 chữ số thập phân, xét đạt theo số đã làm tròn. Học kỳ đã chốt giữ số cột, hệ số và điểm đạt tại lúc chốt.</p>
       </Section>
       {review && <Section title="Xác nhận thay đổi">
-        <ul>{changed.map(key => <li key={key}>{labels[key]}: {policy[key]} → {values[key]}</li>)}</ul>
+        <ul>{changed.map(key => <li key={key}>{names[key]}: {displayScore(applied[key])} → {displayScore(values[key])}</li>)}</ul>
         <p>Quy định mới áp dụng cho tiếp nhận, xếp lớp và tính kết quả các học kỳ chưa chốt. Báo cáo đã lưu giữ số liệu tại thời điểm lập.</p>
+        {moreColumns && <Alert type="warning" title="Thêm cột điểm thì học sinh ở học kỳ chưa chốt sẽ thành Chưa đủ điểm cho đến khi nhập đủ cột mới." />}
         <Button type="primary" loading={saving} onClick={async () => {
           if (await submit(current => saveRegulations(current, values))) { setDraft({}); setReview(false); setFeedback('Đã lưu quy định.') }
         }}>Xác nhận lưu</Button>

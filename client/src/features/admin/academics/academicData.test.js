@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { assignRoster, assignTeacher, boardStatus, classIn, currentRules, displayScore, fitsLevel, hasFinished, markKey, reaches, removeClass, removeSubject, reportDraft, rules, saveClassDefinition, saveGradeboard, saveRegulations, saveSubject, seed, semesterResult, setStudentLeave, slotKey, studentIssue, subjectAverage, transferStudent, validateStudent } from './academicData.js'
+import { assignRoster, assignTeacher, averageFormula, boardStatus, classIn, currentRules, displayScore, fitsLevel, hasFinished, markKey, reaches, regulationErrors, removeClass, removeSubject, reportDraft, rules, saveClassDefinition, saveGradeboard, saveRegulations, saveSubject, scoreColumns, seed, semesterResult, setStudentLeave, slotKey, studentIssue, subjectAverage, transferStudent, validateStudent } from './academicData.js'
 import { dashboardData } from '../dashboard/adminDashboardData.js'
 import { accountIdentity, accountsOf, canManageSystem, saveAccount, setAccountLocked } from './accountData.js'
 
@@ -238,4 +238,26 @@ test('buộc thôi học có ghi chú; người đã tốt nghiệp không xếp
   assert.equal(hasFinished({ ...graduate, classId: '12A1' }), false)
   assert.equal(fitsLevel(graduate, '12'), false)
   assert.throws(() => setStudentLeave({ ...seed, students: [graduate] }, graduate.id, { date: '2026-01-05', reason: 'Nghỉ học' }, '2026-02-01'), /tốt nghiệp/)
+})
+
+test('Quy định điểm số: đổi số cột, hệ số, điểm tối thiểu và tối đa', () => {
+  const change = (code, value, base = rules) => ({ ...base, scoreTypes: base.scoreTypes.map(row => row.code === code ? { ...row, ...value } : row) })
+  const more = change('CUOIKY', { columns: 1 }, change('15PHUT', { columns: 2 }))
+  assert.deepEqual(scoreColumns(more.scoreTypes).map(row => row.label), ['Điểm 15 phút (1)', 'Điểm 15 phút (2)', 'Điểm 1 tiết', 'Điểm cuối kỳ'])
+  assert.equal(averageFormula(more.scoreTypes), 'TB môn = (Tổng 2 cột Điểm 15 phút + Điểm 1 tiết × 2 + Điểm cuối kỳ × 3) / 7.')
+  assert.equal(subjectAverage([8, 7, 6, 5], more.scoreTypes), 6)
+  assert.equal(subjectAverage([8, null, 6, 5], more.scoreTypes), null)
+  const data = saveRegulations(seed, more)
+  const key = markKey('HS001', 'MH01', '1')
+  assert.deepEqual(data.marks[key], [seed.marks[key][0], null, seed.marks[key][1], null])
+  assert.equal(semesterResult(data, 'HS001', '1').average, null)
+  assert.throws(() => saveRegulations(data, change('15PHUT', { columns: 0 }, more)), /đã có điểm/)
+  assert.deepEqual(saveRegulations(data, rules).marks[key], seed.marks[key])
+  const errors = value => Object.keys(regulationErrors({ ...rules, ...value }))
+  assert.deepEqual(errors({}), [])
+  assert.deepEqual(errors({ minScore: 5, maxScore: 5 }), ['maxScore'])
+  assert.deepEqual(errors({ maxScore: 4 }), ['subjectPass', 'semesterPass'])
+  assert.deepEqual(errors({ minScore: -1 }), ['minScore'])
+  assert.deepEqual(errors(change('1TIET', { columns: 1.5, weight: 0 })), ['columns-1TIET', 'weight-1TIET'])
+  assert.deepEqual(errors(change('1TIET', { columns: 0 }, change('15PHUT', { columns: 0 }))), ['columns-15PHUT'])
 })

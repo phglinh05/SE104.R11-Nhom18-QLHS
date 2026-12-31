@@ -5,7 +5,7 @@ import { apiMessage, http } from '../../../api/http.js'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
 import navigation from '../../../styles/navigation.module.css'
 import { AcademicDocument, AcademicLedger, AcademicLink, AcademicToolbar, FieldFeedback, Heading, NoResults, PrintButton, SearchField, SelectField, SemesterOptions } from './academicUi.jsx'
-import { classIn, countedIn, currentRules, displayScore, find, gradeLevels, hasFinished, hasMarks, leaveReasons, markKey, newId, normalize, semesterResult, setStudentLeave, subjectAverage, transferStudent, validateStudent } from './academicData.js'
+import { classIn, countedIn, currentRules, displayScore, find, gradeLevels, hasFinished, hasMarks, leaveReasons, markKey, newId, normalize, scoreTypesOf, semesterResult, setStudentLeave, subjectAverage, transferStudent, validateStudent } from './academicData.js'
 import { feId } from './serverAcademicData.js'
 import { AdmissionCredentials, AdmissionYear, StudentAdmissionImport } from './StudentAdmission.jsx'
 import { admitStudent } from './studentAdmissionData.js'
@@ -246,7 +246,7 @@ function StudentRecord({ student, data, save, query, dto, reload }) {
   const studyStatus = student.left?.reason ?? (student.graduated ? 'Đã tốt nghiệp' : hasFinished(student) ? 'Hoàn thành lớp 12' : 'Đang học')
   const averageLabel = student.left && !classIn(student, term) ? student.left.reason : displayScore(result.average)
   const subjects = data.subjects.filter(subject => countedIn(subject, term) || data.marks[markKey(student.id, subject.id, term)])
-    .map(subject => ({ ...subject, average: subjectAverage(data.marks[markKey(student.id, subject.id, term)]) }))
+    .map(subject => ({ ...subject, average: subjectAverage(data.marks[markKey(student.id, subject.id, term)], scoreTypesOf(data, term)) }))
   const termLabel = term === '2' ? 'Học kỳ II' : 'Học kỳ I'
   const yearLabel = dto?.year && `${dto.year.startYear}–${Number(dto.year.startYear) + 1}`
   useEffect(() => {

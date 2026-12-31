@@ -2,7 +2,7 @@ import { appendAudit } from './audit.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 const accountColumns = 'MaTaiKhoan,TenDangNhap,Email,VaiTro,HoTenAdmin,MaHocSinh,MaGiaoVien,BiKhoa,PhienBan'
-const policyColumns = 'TuoiToiThieu,TuoiToiDa,SiSoToiDa,DiemDatMon,DiemDatHocKy,PhienBan'
+const policyColumns = 'TuoiToiThieu,TuoiToiDa,SiSoToiDa,DiemDatMon,DiemDatHocKy,DiemToiThieu,DiemToiDa,PhienBan'
 
 export function administrationRepository(db) {
   async function first(sql, values = []) {
@@ -105,9 +105,9 @@ export function administrationRepository(db) {
       return conditional('UPDATE TAIKHOAN SET PasswordHash=?,BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?',
         [hash, locked, id, version])
     },
-    updatePolicy(version, { minAge, maxAge, capacity, subjectPass, semesterPass }) {
-      return conditional(`UPDATE THAMSO SET TuoiToiThieu=?,TuoiToiDa=?,SiSoToiDa=?,DiemDatMon=?,DiemDatHocKy=?,PhienBan=PhienBan+1
-        WHERE Id=1 AND PhienBan=?`, [minAge, maxAge, capacity, subjectPass, semesterPass, version])
+    updatePolicy(version, { minAge, maxAge, capacity, subjectPass, semesterPass, minScore, maxScore }) {
+      return conditional(`UPDATE THAMSO SET TuoiToiThieu=?,TuoiToiDa=?,SiSoToiDa=?,DiemDatMon=?,DiemDatHocKy=?,DiemToiThieu=?,DiemToiDa=?,PhienBan=PhienBan+1
+        WHERE Id=1 AND PhienBan=?`, [minAge, maxAge, capacity, subjectPass, semesterPass, minScore, maxScore, version])
     },
     async insertHomeroom({ classId, yearId, teacherId }) {
       requireTransaction(db)

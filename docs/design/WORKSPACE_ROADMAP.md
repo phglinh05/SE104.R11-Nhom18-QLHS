@@ -71,7 +71,7 @@ Yêu cầu thiết kế lưu chủ nhiệm theo lớp và giảng dạy theo l�
 | Màn hình | Nội dung và tương tác | Phạm vi/kiểm tra |
 |---|---|---|
 | Trang chủ · `/student/dashboard` | Tóm tắt lớp hiện tại và kết quả kỳ đã chọn, có liên kết Kết quả học tập. | Hồ sơ cá nhân. Chưa xếp lớp hoặc thiếu điểm có trạng thái riêng. |
-| Kết quả học tập · `/student/grades` | Lọc kỳ, bảng môn, điểm 15 phút, điểm 1 tiết, điểm cuối kỳ ở kỳ dùng công thức mới, TB môn và kết quả kỳ theo công thức của kỳ. | Chỉ đọc điểm của hồ sơ đang xem, kể cả khi URL chứa mã khác. Giữ ô chưa nhập và trạng thái chưa đủ điểm. |
+| Kết quả học tập · `/student/grades` | Lọc kỳ, bảng môn, các cột điểm 15 phút, 1 tiết, cuối kỳ theo quy định của kỳ, TB môn và kết quả kỳ theo công thức của kỳ. | Chỉ đọc điểm của hồ sơ đang xem, kể cả khi URL chứa mã khác. Giữ ô chưa nhập và trạng thái chưa đủ điểm. |
 | Lớp của tôi · `/student/class` | Tên lớp, khối, chủ nhiệm và tên giáo viên bộ môn theo học kỳ. | Hiển thị lớp từ `student.classId`. Chỉ hiển thị tên giáo viên trong các phân công của lớp. |
 | Hồ sơ cá nhân · `/student/profile` | Thông tin định danh và liên hệ của bản thân theo mẫu hồ sơ chung. | Chỉ đọc từ hồ sơ liên kết. |
 

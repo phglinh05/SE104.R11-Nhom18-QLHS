@@ -21,7 +21,9 @@ export function adminRoutes({ bus, requireSession }) {
   router.put('/regulations', async (req, res) => {
     const input = body(req)
     res.json(await bus.administration.updateRegulations(req.actor, {
-      ...input, subjectPass: score(input.subjectPass), semesterPass: score(input.semesterPass) }))
+      ...input, subjectPass: score(input.subjectPass), semesterPass: score(input.semesterPass),
+      minScore: score(input.minScore), maxScore: score(input.maxScore),
+      scoreTypes: Array.isArray(input.scoreTypes) ? input.scoreTypes.map(row => ({ code: row?.code, columns: row?.columns, weight: score(row?.weight) })) : input.scoreTypes }))
   })
 
   // W10 — Môn học
@@ -159,8 +161,8 @@ export function adminRoutes({ bus, requireSession }) {
   router.patch('/classes/:id/gradebook', async (req, res) => {
     const { termId, subjectId, version, entries } = body(req)
     const grades = Array.isArray(entries) ? entries.map(row => ({ studentId: row?.studentId,
-      shortScore: score(row?.shortScore ?? null), periodScore: score(row?.periodScore ?? null), finalScore: score(row?.finalScore),
-      shortScores: row?.shortScores, periodScores: row?.periodScores })) : entries
+      scores: row?.scores && Object.fromEntries(Object.entries(row.scores)
+        .map(([code, list]) => [code, Array.isArray(list) ? list.map(score) : list])) })) : entries
     res.json(await bus.grades.save(req.actor, { classId: parseId(req.params.id, 'id'), termId, subjectId, version, grades }))
   })
 

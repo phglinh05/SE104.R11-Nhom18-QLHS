@@ -1,12 +1,29 @@
 import { decimal, fail } from './foundation.js'
 
-export function subjectAverage({ Diem15Phut, Diem1Tiet, DiemCuoiKy, TinhDiemCuoiKy }) {
-  if (Diem15Phut == null || Diem1Tiet == null || (TinhDiemCuoiKy && DiemCuoiKy == null)) return null
-  const cents = value => Number(decimal(value).replace('.', ''))
-  const subtotal = cents(Diem15Phut) + 2 * cents(Diem1Tiet)
-  return TinhDiemCuoiKy ? { numerator: subtotal + 3 * cents(DiemCuoiKy), denominator: 600 }
-    : { numerator: subtotal, denominator: 300 }
+const cents = value => Number(decimal(value).replace('.', ''))
+const divisor = (a, b) => (b ? divisor(b, a % b) : a)
+
+// TB môn = tổng (điểm × hệ số) / tổng hệ số, tính trên mọi cột điểm của học kỳ. Còn thiếu một cột thì chưa có TB.
+// `types` là các loại điểm áp dụng cho học kỳ (số cột và hệ số đọc từ CSDL). Giữ dạng phân số để không lệch do số thực.
+export function subjectAverage({ Diem }, types) {
+  const used = types.filter(type => type.SoCot > 0)
+  if (!used.length) return null
+  const unit = used.map(type => cents(type.HeSo)).reduce(divisor)
+  let numerator = 0
+  let weights = 0
+  for (const { MaLoaiDiem, SoCot, HeSo } of used) {
+    const weight = cents(HeSo) / unit
+    for (let index = 0; index < SoCot; index++) {
+      const value = Diem?.[MaLoaiDiem]?.[index]
+      if (value == null) return null
+      numerator += weight * cents(value)
+      weights += weight
+    }
+  }
+  return { numerator, denominator: 100 * weights }
 }
+
+export const publicScoreTypes = types => types.map(row => ({ code: row.MaLoaiDiem, name: row.TenLoaiDiem, columns: row.SoCot, weight: row.HeSo }))
 
 export function semesterAverage(averages) {
   if (!averages.length || averages.some(value => value === null)) return null

@@ -54,17 +54,19 @@ INSERT INTO BANGDIEM (MaLop, MaNamHoc, MaHocKy, MaMonHoc)
   SELECT l.MaLop, @nam, s.MaHocKy, s.MaMonHoc FROM LOP l JOIN HOCKY k ON k.MaNamHoc = l.MaNamHoc JOIN MONHOCKY s ON s.MaHocKy = k.MaHocKy
   LEFT JOIN BANGDIEM b ON b.MaLop = l.MaLop AND b.MaHocKy = s.MaHocKy AND b.MaMonHoc = s.MaMonHoc
   WHERE l.MaNamHoc = @nam AND b.MaBangDiem IS NULL;
--- Mức điểm theo mã học sinh (cứ 6 em có 1 em dưới 5), lệch nhẹ theo môn và học kỳ
-INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop, Diem15Phut, Diem1Tiet)
-  SELECT b.MaBangDiem, x.MaHocSinh, b.MaHocKy, b.MaLop, m.muc + ((b.MaMonHoc * 3 + x.MaHocSinh) % 4) * 0.5,
-    m.muc + ((b.MaMonHoc + x.MaHocSinh + k.SoKy) % 3) * 0.5 + IF(k.SoKy = 2, 0.25, 0)
-  FROM XEPLOP x JOIN HOCKY k ON k.MaHocKy = x.MaHocKy JOIN BANGDIEM b ON b.MaLop = x.MaLop AND b.MaHocKy = x.MaHocKy
-  JOIN HOCSINH h ON h.MaHocSinh = x.MaHocSinh
-  JOIN (SELECT 0 AS du, 6.00 AS muc UNION ALL SELECT 1, 7.50 UNION ALL SELECT 2, 6.50 UNION ALL SELECT 3, 8.25
-        UNION ALL SELECT 4, 5.25 UNION ALL SELECT 5, 3.50) m ON m.du = x.MaHocSinh % 6
+INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop)
+  SELECT b.MaBangDiem, x.MaHocSinh, b.MaHocKy, b.MaLop
+  FROM XEPLOP x JOIN BANGDIEM b ON b.MaLop = x.MaLop AND b.MaHocKy = x.MaHocKy JOIN HOCSINH h ON h.MaHocSinh = x.MaHocSinh
   LEFT JOIN CTBANGDIEMMON d ON d.MaBangDiem = b.MaBangDiem AND d.MaHocSinh = x.MaHocSinh
   WHERE x.MaNamHoc = @nam AND d.MaHocSinh IS NULL AND h.Email <> 'hs202@example.test';
-UPDATE CTBANGDIEMMON d JOIN BANGDIEM b ON b.MaBangDiem = d.MaBangDiem JOIN HOCSINH h ON h.MaHocSinh = d.MaHocSinh
-  SET d.Diem15Phut = COALESCE(d.Diem15Phut, d.Diem1Tiet, 7.00), d.Diem1Tiet = COALESCE(d.Diem1Tiet, d.Diem15Phut, 7.00)
-  WHERE b.MaNamHoc = @nam AND h.Email <> 'hs202@example.test' AND (d.Diem15Phut IS NULL OR d.Diem1Tiet IS NULL);
+-- Mức điểm theo mã học sinh (cứ 6 em có 1 em dưới 5), lệch nhẹ theo môn, loại điểm và học kỳ
+INSERT INTO DIEMTHANHPHAN (MaBangDiem, MaHocSinh, MaLoaiDiem, Lan, Diem)
+  SELECT c.MaBangDiem, c.MaHocSinh, l.MaLoaiDiem, 1,
+    m.muc + ((b.MaMonHoc * l.ThuTu + c.MaHocSinh + k.SoKy) % 3) * 0.5 + IF(k.SoKy = 2, 0.25, 0)
+  FROM CTBANGDIEMMON c JOIN BANGDIEM b ON b.MaBangDiem = c.MaBangDiem JOIN HOCKY k ON k.MaHocKy = b.MaHocKy
+  JOIN HOCSINH h ON h.MaHocSinh = c.MaHocSinh CROSS JOIN LOAIDIEM l
+  JOIN (SELECT 0 AS du, 6.00 AS muc UNION ALL SELECT 1, 7.50 UNION ALL SELECT 2, 6.50 UNION ALL SELECT 3, 8.25
+        UNION ALL SELECT 4, 5.25 UNION ALL SELECT 5, 3.50) m ON m.du = c.MaHocSinh % 6
+  LEFT JOIN DIEMTHANHPHAN d ON d.MaBangDiem = c.MaBangDiem AND d.MaHocSinh = c.MaHocSinh AND d.MaLoaiDiem = l.MaLoaiDiem AND d.Lan = 1
+  WHERE b.MaNamHoc = @nam AND d.Lan IS NULL AND h.Email <> 'hs202@example.test';
 COMMIT;

@@ -1,9 +1,11 @@
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 import { reportRepository } from '../repositories/reports.js'
 import { schoolYearRepository } from '../repositories/schoolYear.js'
+import { scoreTypeRepository } from '../repositories/scores.js'
 import { teacherPermissionRepository } from '../repositories/teacherPermissions.js'
 import { publicPermission } from './teacherPermissions.js'
 import { adminOnly, email, fail, id, object, required, text } from './foundation.js'
+import { publicScoreTypes } from './results.js'
 import { judgeStudents, placeStudents, repeatsOf, today } from './schoolYear.js'
 
 // BUS cho các màn Admin: ảnh chụp dữ liệu của một năm học, lưu lớp, xếp lớp cả năm và sửa/mở khóa tài khoản.
@@ -83,12 +85,14 @@ export function adminDirectoryServices(run, clock = today) {
         return {
           years: (await directory.years()).map(row => ({ id: row.MaNamHoc, startYear: row.NamBatDau })),
           year: { id: year.MaNamHoc, startYear: year.NamBatDau, start: year.NgayBatDau, end: year.NgayKetThuc },
-          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, finalRequired: Boolean(row.TinhDiemCuoiKy), multiScores: Boolean(row.TinhDiemCuoiKy && row.NhieuCotDiem), start: row.NgayBatDau, end: row.NgayKetThuc,
+          terms: terms.map(row => ({ id: row.MaHocKy, number: row.SoKy, scoreTypes: publicScoreTypes(row.LoaiDiem), start: row.NgayBatDau, end: row.NgayKetThuc,
             closed: Boolean(row.DaChot), subjectPass: row.NguongMonKhiChot, semesterPass: row.NguongKyKhiChot })),
           currentTermId: current?.MaHocKy ?? null,
           levels: (await directory.levels()).map(row => ({ id: row.MaKhoi, name: row.TenKhoi })),
           policy: { minAge: policy.TuoiToiThieu, maxAge: policy.TuoiToiDa, capacity: policy.SiSoToiDa,
-            subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy, version: policy.PhienBan },
+            subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy,
+            minScore: policy.DiemToiThieu, maxScore: policy.DiemToiDa,
+            scoreTypes: publicScoreTypes(await scoreTypeRepository(db).current()), version: policy.PhienBan },
           classes: (await directory.classes(year.MaNamHoc)).map(row => ({ id: row.MaLop, name: row.TenLop,
             levelId: row.MaKhoi, level: row.TenKhoi, active: Boolean(row.HoatDong), version: row.PhienBan,
             homeroomTeacherId: row.MaGVCN ?? null, homeroomVersion: row.PhienBanCN ?? null })),
@@ -109,7 +113,7 @@ export function adminDirectoryServices(run, clock = today) {
           gradebooks: (await directory.gradebooks(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
             subjectId: row.MaMonHoc, version: row.PhienBan })),
           grades: (await directory.grades(year.MaNamHoc)).map(row => ({ classId: row.MaLop, termId: row.MaHocKy,
-            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, shortScore: row.Diem15Phut, periodScore: row.Diem1Tiet, finalScore: row.DiemCuoiKy, shortScores: row.CacDiem15Phut, periodScores: row.CacDiem1Tiet })),
+            subjectId: row.MaMonHoc, studentId: row.MaHocSinh, scores: row.Diem })),
           accounts: (await directory.accounts()).map(row => ({ id: row.MaTaiKhoan, username: row.TenDangNhap,
             email: row.Email, role: row.VaiTro, adminName: row.HoTenAdmin, studentId: row.MaHocSinh,
             teacherId: row.MaGiaoVien, locked: Boolean(row.BiKhoa), version: row.PhienBan })),
