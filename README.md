@@ -1,57 +1,119 @@
-# TS SIS — Hệ thống thông tin học sinh
+# Phần mềm Quản lý học sinh (TS SIS)
 
-## Giới thiệu
+Đồ án môn Nhập môn Công nghệ phần mềm, lớp SE104.R11, Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.
 
-TS SIS là đồ án Quản lý học sinh của Nhóm 18, lớp SE104.R11, mô phỏng nghiệp vụ học vụ tại Trường THPT Tứ Sắc. Bản demo có giao diện cho Quản trị viên, Giáo viên và Học sinh.
+Phần mềm quản lý học sinh cho một trường THPT, từ lúc tiếp nhận hồ sơ, xếp lớp, nhập điểm đến khi tổng kết và xét lên lớp. Có ba loại tài khoản:
 
-## Yêu cầu môi trường
+- Quản trị viên: tiếp nhận học sinh, xếp lớp, quản lý giáo viên và tài khoản, phân công, lập báo cáo, chốt học kỳ, xét lên lớp, thay đổi quy định.
+- Giáo viên: xem lớp được phân công, nhập điểm, lập báo cáo tổng kết.
+- Học sinh: xem điểm, lớp và hồ sơ của mình.
 
-- Node.js 20.19+ trong nhánh 20.x, hoặc từ 22.12 trở lên.
-- npm đi kèm Node.js. Môi trường đã kiểm tra dùng Node.js 26.15.0 và npm 11.21.3.
+Trang web của nhóm: https://tssis.nhelenastra.dpdns.org/
 
-## Clone và khởi chạy
+Lưu ý: web chạy trên máy của nhóm nên chỉ vào được khi máy chủ đang bật. Nếu không vào được thì chạy trên máy cá nhân theo hướng dẫn bên dưới.
 
-Chạy các lệnh dưới đây để mở bản demo từ nhánh `feature/ui-foundation`.
+## Công nghệ
+
+- Giao diện: React 19, Ant Design 6, Vite 8
+- Máy chủ: Node.js, Express 5
+- Cơ sở dữ liệu: MySQL 8.4 chạy bằng Docker
+
+## Cài đặt
+
+Cần có Node.js 22.12 trở lên, Git và Docker Desktop (mở sẵn trước khi làm). Trên Windows, chạy các lệnh dưới đây bằng Git Bash, không dùng PowerShell.
+
+**1. Tải mã nguồn và cài thư viện**
 
 ```sh
-git clone --branch feature/ui-foundation https://github.com/phglinh05/SE104.R11-Nhom18-QLHS.git
+git clone https://github.com/phglinh05/SE104.R11-Nhom18-QLHS.git
 cd SE104.R11-Nhom18-QLHS
-npm ci --prefix client
-npm run dev --prefix client
+npm run install:all
 ```
 
-Nếu PowerShell chặn `npm.ps1`, dùng `npm.cmd` thay cho `npm`. Vite mặc định dùng cổng 5173. Nếu cổng bận, dùng URL `Local` mà terminal hiển thị.
+**2. Tạo hai file cấu hình**
 
-## Truy cập demo
-
-1. Mở [Developer Resource Hub](http://localhost:5173/dev), chọn **Đăng nhập bằng tài khoản thử**, chọn tài khoản rồi nhấn **Đăng nhập**.
-2. Ở lần chạy đầu, chọn **Quản trị viên (quantri)**. Cuối trang Tổng quan, trong nhóm **Xem trước workspace**, chọn **Chuẩn bị dữ liệu xem thử** rồi **Bổ sung dữ liệu** để tạo tài khoản và dữ liệu mẫu cho Giáo viên và Học sinh.
-3. Dùng nút **Đăng xuất** ở cuối Sidebar, quay lại Hub rồi đăng nhập bằng tài khoản của vai trò muốn xem.
-
-| Vai trò | Tài khoản mẫu | URL trực tiếp |
-| --- | --- | --- |
-| Quản trị viên | `quantri` | [Tổng quan Admin](http://localhost:5173/dev/admin/dashboard) |
-| Giáo viên | `review.gv01` | [Tổng quan Giáo viên](http://localhost:5173/dev/teacher/dashboard) |
-| Học sinh | `review.hs001` | [Trang chủ Học sinh](http://localhost:5173/dev/student/dashboard) |
-
-URL trực tiếp yêu cầu phiên demo đúng vai trò. Khi chưa có phiên, ứng dụng chuyển về Hub để chọn tài khoản.
-
-## Dữ liệu demo và backend
-
-Developer Resource Hub dùng dữ liệu mẫu trong `localStorage` và phiên thử theo tab. Để chạy chế độ này, chỉ cần khởi động client. Workspace đăng nhập máy chủ dùng API Express và dữ liệu MySQL.
-
-Để chạy backend từ source, tạo `server/.env` theo mẫu `server/.env.example` và điền cấu hình MySQL của môi trường muốn dùng. Các file `.env` có thông tin xác thực được giữ trên máy local.
-
-## Web nhóm qua Cloudflare Tunnel
-
-Trên máy đang triển khai, Cloudflare Tunnel chuyển tên miền vào `http://127.0.0.1:10000`. Container `tssis-web-real` phục vụ giao diện và API. Container `tssis-mysql-real` lưu MySQL trong volume `tssis-mysql-real-data`.
-
-Nếu hai container đã dừng, mở Docker Desktop rồi khởi động lại chúng. Dịch vụ Windows `cloudflared` phục vụ tên miền.
-
-```powershell
-docker start tssis-mysql-real tssis-web-real
-Get-Service cloudflared
-Invoke-RestMethod http://127.0.0.1:10000/api/ready
+```sh
+cp server/mysql/.env.example .env.mysql
+cp server/.env.example server/.env
 ```
 
-Thông tin kết nối của máy triển khai nằm trong `.env.mysql.real` và `.env.web.real`. Mở [TS SIS](https://tssis.nhelenastra.dpdns.org).
+Trong `.env.mysql`, điền mật khẩu cho tất cả các dòng `PASSWORD`. Mỗi mật khẩu dài ít nhất 24 ký tự, chỉ gồm chữ không dấu, số, `_` và `-`.
+
+Trong `server/.env`, điền ba dòng:
+
+- `DB_PASSWORD`: giống `TS_MYSQL_DEV_PASSWORD` trong `.env.mysql`
+- `DB_AUTH_PASSWORD`: giống `TS_MYSQL_AUTH_PASSWORD` trong `.env.mysql`
+- `JWT_SECRET`: một chuỗi bất kỳ từ 32 ký tự
+
+Không đưa hai file này lên GitHub.
+
+**3. Bật MySQL và tạo bảng**
+
+Nếu dùng macOS hoặc Linux, chạy `chmod +x server/mysql/bootstrap.sh` trước, không thì MySQL sẽ báo lỗi ở lần bật đầu tiên.
+
+```sh
+docker compose --env-file .env.mysql -f compose.mysql.yml -p tssis-phase122 up -d --wait
+node --env-file=.env.mysql server/mysql/setup.js dev
+```
+
+**4. Cấp quyền và nạp dữ liệu mẫu**
+
+Chạy cả đoạn trong cùng một cửa sổ Git Bash. Dữ liệu mẫu chỉ nạp một lần.
+
+```sh
+dc() { docker compose --env-file .env.mysql -f compose.mysql.yml -p tssis-phase122 "$@"; }
+AUTH_PW=$(grep '^TS_MYSQL_AUTH_PASSWORD=' .env.mysql | cut -d= -f2 | tr -d '\r')
+
+dc exec -T mysql sh -s tssis_dev < server/mysql/grant-app.sh
+dc exec -T -e TS_MYSQL_AUTH_PASSWORD="$AUTH_PW" mysql sh -s tssis_dev < server/mysql/grant-auth.sh
+
+for f in admin-demo teacher-demo graduation-demo promotion-demo full-grades-demo; do
+  dc exec -T mysql sh -c 'MYSQL_PWD="$TS_MYSQL_DEV_MIGRATION_PASSWORD" mysql --default-character-set=utf8mb4 -utssis_dev_migrate tssis_dev' < server/seeds/$f.sql || break
+done
+```
+
+**5. Đặt mật khẩu cho tài khoản mẫu**
+
+Tài khoản mẫu ban đầu bị khóa. Lệnh sau mở khóa và in ra mật khẩu để đăng nhập:
+
+```sh
+node --env-file=.env.mysql server/mysql/set-password.js dev quantri gv01 hs001 --unlock
+```
+
+| Tài khoản | Vai trò |
+| --- | --- |
+| `quantri` | Quản trị viên |
+| `gv01`, `gv02` | Giáo viên |
+| `hs001`, `hs101`, `hs201`, `hs202`, `hs203` | Học sinh |
+
+Muốn dùng tài khoản nào thì thêm tên vào lệnh trên.
+
+**6. Chạy**
+
+```sh
+npm run dev
+```
+
+Mở http://localhost:5173 rồi đăng nhập. Máy chủ API chạy ở cổng 3000, MySQL ở cổng 33326.
+
+Những lần sau chỉ cần mở Docker Desktop rồi chạy:
+
+```sh
+docker compose --env-file .env.mysql -f compose.mysql.yml -p tssis-phase122 up -d --wait
+npm run dev
+```
+
+## Kiểm thử
+
+```sh
+npm test --prefix server
+cd client && node --test "src/**/*.test.js"
+```
+
+Riêng phần kiểm thử server cần Node.js 24 trở lên. Nếu chưa cấu hình MySQL cho kiểm thử thì các ca cần cơ sở dữ liệu sẽ tự bỏ qua.
+
+## Thư mục
+
+- `client`: giao diện
+- `server`: API, migration, dữ liệu mẫu và kiểm thử
+- `docs`: tài liệu thiết kế giao diện và cơ sở dữ liệu
