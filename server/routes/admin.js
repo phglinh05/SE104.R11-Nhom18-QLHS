@@ -21,7 +21,9 @@ export function adminRoutes({ bus, requireSession }) {
   router.put('/regulations', async (req, res) => {
     const input = body(req)
     res.json(await bus.administration.updateRegulations(req.actor, {
-      ...input, subjectPass: score(input.subjectPass), semesterPass: score(input.semesterPass) }))
+      ...input, subjectPass: score(input.subjectPass), semesterPass: score(input.semesterPass),
+      minScore: score(input.minScore), maxScore: score(input.maxScore),
+      scoreTypes: Array.isArray(input.scoreTypes) ? input.scoreTypes.map(row => ({ code: row?.code, columns: row?.columns, weight: score(row?.weight) })) : input.scoreTypes }))
   })
 
   // W10 — Môn học
@@ -142,8 +144,9 @@ export function adminRoutes({ bus, requireSession }) {
     res.json(await bus.students.profile(req.actor, parseId(req.params.id, 'id'), optionalId(req.query.termId, 'termId')))
   })
   router.post('/students', async (req, res) => {
-    const { name, gender, birth, address, email } = body(req)
-    res.status(201).json(await bus.students.admit(req.actor, { name, gender, birth, address, email }))
+    const { name, gender, birth, address, email, admissionYear } = body(req)
+    const admitted = await bus.students.admit(req.actor, { name, gender, birth, address, email, admissionYear })
+    res.set('Cache-Control', 'no-store').status(201).json(admitted)
   })
   router.patch('/students/:id', async (req, res) => {
     const { name, gender, birth, address, email, version } = body(req)
@@ -158,7 +161,8 @@ export function adminRoutes({ bus, requireSession }) {
   router.patch('/classes/:id/gradebook', async (req, res) => {
     const { termId, subjectId, version, entries } = body(req)
     const grades = Array.isArray(entries) ? entries.map(row => ({ studentId: row?.studentId,
-      shortScore: score(row?.shortScore ?? null), periodScore: score(row?.periodScore ?? null) })) : entries
+      scores: row?.scores && Object.fromEntries(Object.entries(row.scores)
+        .map(([code, list]) => [code, Array.isArray(list) ? list.map(score) : list])) })) : entries
     res.json(await bus.grades.save(req.actor, { classId: parseId(req.params.id, 'id'), termId, subjectId, version, grades }))
   })
 
@@ -189,12 +193,12 @@ export function adminRoutes({ bus, requireSession }) {
     res.status(201).json(await bus.accounts.createLocked(req.actor, input))
   })
   router.patch('/accounts/:id', async (req, res) => {
-    const { username, name, email, version } = body(req)
-    res.json(await bus.directory.updateAccount(req.actor, parseId(req.params.id, 'id'), { username, name, email, version }))
+    res.json(await bus.directory.updateAccount(req.actor, parseId(req.params.id, 'id'), body(req)))
   })
   router.post('/accounts/:id/password', async (req, res) => {
     const { version, unlock } = body(req)
-    res.json(await bus.accounts.issuePassword(req.actor, parseId(req.params.id, 'id'), { version, unlock }))
+    const issued = await bus.accounts.issuePassword(req.actor, parseId(req.params.id, 'id'), { version, unlock })
+    res.set('Cache-Control', 'no-store').json(issued)
   })
   router.put('/accounts/:id/status', async (req, res) => {
     const { locked, version } = body(req)

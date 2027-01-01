@@ -77,14 +77,13 @@ function SemesterSummary({ view, term, showYear = false }) {
   </section>
 }
 
-const scoreColumns = [['Điểm 15 phút', 'shortScore'], ['Điểm 1 tiết', 'periodScore'], ['Trung bình môn', 'average']]
-
 function ResultsLedger({ view, heading }) {
   return <section className={styles.dataSurface} aria-label={heading}>
     <AcademicToolbar><h2>{heading}</h2></AcademicToolbar>
     {view.results.length ? <AcademicLedger rowKey="id" dataSource={view.results} pagination={pagination} scroll={{ x: 620 }} columns={[
       { title: 'Môn học', dataIndex: 'name', className: styles.recordName },
-      ...scoreColumns.map(([title, key]) => ({ title, align: 'right', render: (_, row) => displayScore(row[key]) })),
+      ...view.scoreColumns.map(({ label }, index) => ({ title: label, align: 'right', render: (_, row) => displayScore(row.scores[index]) })),
+      { title: 'Trung bình môn', align: 'right', render: (_, row) => displayScore(row.average) },
       { title: 'Kết quả', render: (_, row) => <span className={studentStyles[row.status]}>{statusLabels[row.status]}</span> },
     ]} /> : <EmptyState title={emptyResults(view)} />}
   </section>
@@ -151,7 +150,7 @@ function Profile({ view }) {
     <Heading title="Hồ sơ cá nhân" record />
     <Dossier><Information title="Thông tin cá nhân" fields={[
       ['Mã học sinh', student.id], ['Họ và tên', student.name], ['Ngày sinh', student.birth?.split('-').reverse().join('/')],
-      ['Giới tính', student.gender], ['Email liên hệ', student.email], ['Địa chỉ', student.address],
+      ['Giới tính', student.gender], ['Email (cá nhân)', student.email || '—'], ['Địa chỉ', student.address],
     ]} />
     <Information title="Thông tin học vụ" fields={[
       ['Lớp hiện tại', current ? <StudentLink key="class" to="class">{current.name}</StudentLink> : currentClass(current)],

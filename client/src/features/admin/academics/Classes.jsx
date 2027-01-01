@@ -5,6 +5,8 @@ import navigation from '../../../styles/navigation.module.css'
 import { AcademicLedger, AcademicLink, AcademicToolbar, Heading, NoResults, SearchField, SelectField } from './academicUi.jsx'
 import { assignRoster, currentRules, find, fitsLevel, normalize, removeClass } from './academicData.js'
 import { devWorkspacePath } from '../../../routes/workspaceRoutes.js'
+import ClassRosterDownload from '../../reports/ClassRosterDownload.jsx'
+import { serverIdOf } from './serverAcademicData.js'
 import { Promotion } from './Promotion.jsx'
 import { useSaving } from './useSaving.js'
 import { useUnsavedChanges } from './useUnsavedChanges.js'
@@ -22,7 +24,7 @@ function Capacity({ size, limit }) {
 function DeleteClass({ group, save, onDeleted, ...props }) {
   return <Popconfirm title={'Xóa lớp ' + group.name + '?'} description="Phân công giáo viên của lớp cũng bị xóa. Lớp còn học sinh hoặc đã có trong báo cáo thì không xóa được."
     okText="Xóa" cancelText="Hủy" onConfirm={async () => { if (await save(current => removeClass(current, group.id))) onDeleted?.() }}>
-    <Button danger {...props}>Xóa</Button>
+    <Button danger {...props}>{props.children ?? 'Xóa'}</Button>
   </Popconfirm>
 }
 
@@ -76,31 +78,42 @@ function ClassRegister({ data, save, query }) {
   </>
 }
 
-function ClassRecord({ group, data, save }) {
+function ClassRecord({ group, data, save, dto }) {
   const navigate = useNavigate()
   const limit = currentRules(data).capacity
-  const roster = data.students.filter(student => student.classId === group.id)
+  const selectedTerm = dto?.terms.find(term => term.id === dto.currentTermId)
+  const term = selectedTerm && String(selectedTerm.number)
+  const roster = data.students.filter(student => (term ? student.termClasses[term] : student.classId) === group.id)
+  const year = dto && dto.year.startYear + '–' + (dto.year.startYear + 1)
+  const server = selectedTerm && { classId: serverIdOf('class', group.id, dto.classes), termId: selectedTerm.id }
   const teacher = find(data.teachers, group.homeroom)
   return <>
     <header className={styles.recordHeader}>
-      <h1>Lớp {group.name}</h1>
-      <dl className={styles.facts}>
-        <div><dt>Khối</dt><dd>{group.level}</dd></div>
-        <div><dt>Giáo viên chủ nhiệm</dt><dd>{teacher ? <AcademicLink to="teachers" query={{ teacherId: teacher.id }}>{teacher.name}</AcademicLink> : 'Chưa phân công'}</dd></div>
-        <div><dt>Sĩ số hiện tại</dt><dd>{roster.length}</dd></div>
-        <div><dt>Sĩ số tối đa</dt><dd>{limit}</dd></div>
-        <div><dt>Còn trống</dt><dd><Capacity size={roster.length} limit={limit} /></dd></div>
-      </dl>
-      <div className={shared.actions}>
-        <AcademicLink primary to="classAssign" query={{ classId: group.id }}>Xếp lớp học sinh</AcademicLink>
-        <AcademicLink to="teacherAssignments" query={{ view: 'homeroom', classId: group.id }}>Phân công chủ nhiệm</AcademicLink>
-        <AcademicLink to="grades" query={{ classId: group.id }}>Bảng điểm lớp</AcademicLink>
-        <AcademicLink to="subjects" query={{ classId: group.id }}>Danh mục môn học</AcademicLink>
-        <DeleteClass group={group} save={save} onDeleted={() => navigate(devWorkspacePath('ADMIN', 'classes'))} />
+      <div className={styles.recordOverview}>
+        <div className={styles.recordIdentity}>
+          <h1>Lớp {group.name}</h1>
+          <p>Khối {group.level} <span aria-hidden="true">·</span> Chủ nhiệm {teacher
+            ? <AcademicLink to="teachers" query={{ teacherId: teacher.id }}>{teacher.name}</AcademicLink> : 'chưa phân công'}</p>
+        </div>
+        <dl className={styles.facts}>
+          <div><dt>Sĩ số hiện tại</dt><dd>{roster.length}<span className={styles.capacityLimit} aria-label={' trên tối đa ' + limit}> / {limit}</span></dd></div>
+          <div><dt>Chỗ còn trống</dt><dd><Capacity size={roster.length} limit={limit} /></dd></div>
+        </dl>
+      </div>
+      <div className={styles.recordActions}>
+        <div className={shared.actions}>
+          <AcademicLink primary to="classAssign" query={{ classId: group.id }}>Xếp lớp học sinh</AcademicLink>
+          <AcademicLink to="teacherAssignments" query={{ view: 'homeroom', classId: group.id }}>Phân công chủ nhiệm</AcademicLink>
+          <AcademicLink to="grades" query={{ classId: group.id }}>Bảng điểm lớp</AcademicLink>
+          <AcademicLink to="subjects" query={{ classId: group.id }}>Danh mục môn học</AcademicLink>
+        </div>
+        <DeleteClass type="text" group={group} save={save} onDeleted={() => navigate(devWorkspacePath('ADMIN', 'classes'))}>Xóa lớp</DeleteClass>
       </div>
     </header>
     <section className={styles.register} aria-label="Danh sách thành viên">
-      <AcademicToolbar><h2>Danh sách thành viên</h2></AcademicToolbar>
+      <AcademicToolbar align="center" actions={<ClassRosterDownload group={group} students={roster} term={term} year={year} server={server} />}>
+        <h2>Danh sách thành viên</h2>
+      </AcademicToolbar>
       <AcademicLedger rowKey="id" dataSource={roster} pagination={false} scroll={{ x: 620 }}
         locale={{ emptyText: <NoResults>Chưa có học sinh trong lớp</NoResults> }} columns={[
           { title: 'STT', align: 'right', width: 58, render: (_, row, i) => i + 1 },
@@ -233,13 +246,13 @@ function ClassAssignment({ data, save, query }) {
   </>
 }
 
-export function Classes({ route, data, save, query, year, reload }) {
+export function Classes({ route, data, save, query, year, reload, dto }) {
   const { id } = useParams()
   if (route === 'classPromotion') return <Promotion year={year} onChanged={reload} />
   if (route === 'classAssign') return <ClassAssignment data={data} save={save} query={query} />
   if (route === 'classDetail') {
     const group = find(data.classes, id)
-    return group ? <ClassRecord group={group} data={data} save={save} /> : <NoResults>Không tìm thấy lớp</NoResults>
+    return group ? <ClassRecord group={group} data={data} save={save} dto={dto} /> : <NoResults>Không tìm thấy lớp</NoResults>
   }
   return <ClassRegister data={data} save={save} query={query} />
 }

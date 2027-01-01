@@ -1,3 +1,4 @@
+import { scoreCells, scoreDecimal, termScoreTypes, withScores } from './scores.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 const studentColumns = 'h.MaHocSinh, h.HoTen, h.GioiTinh, h.NgaySinh, h.DiaChi, h.Email, h.PhienBan, h.NgayNghi, h.LyDoNghi, h.GhiChuNghi, h.NgayTotNghiep'
@@ -11,11 +12,6 @@ const limits = (limit = 25, offset = 0) => {
   return [limit, offset]
 }
 
-export function scoreDecimal(value) {
-  if (value === null || (typeof value === 'string' && /^(?:[0-9](?:\.\d{1,2})?|10(?:\.0{1,2})?)$/u.test(value))) return value
-  throw new RangeError('Grade must be NULL or decimal text in 0–10 with up to two places')
-}
-
 export function academicRepository(db) {
   async function first(sql, values) {
     const [[row]] = await db.execute(sql, values)
@@ -23,9 +19,10 @@ export function academicRepository(db) {
   }
 
   return {
-    findTerm(termId) {
-      return first(`SELECT k.MaHocKy,k.MaNamHoc,k.SoKy,k.DaChot,k.NguongMonKhiChot,k.NguongKyKhiChot,n.NamBatDau
+    async findTerm(termId) {
+      const term = await first(`SELECT k.MaHocKy,k.MaNamHoc,k.SoKy,k.DaChot,k.NguongMonKhiChot,k.NguongKyKhiChot,n.NamBatDau
         FROM HOCKY k JOIN NAMHOC n USING (MaNamHoc) WHERE k.MaHocKy=?`, [termId])
+      return term && { ...term, LoaiDiem: await termScoreTypes(db, termId) }
     },
     findClass(id) {
       return first(`SELECT l.MaLop,l.MaNamHoc,l.TenLop,l.HoatDong,k.TenKhoi FROM LOP l JOIN KHOI k USING (MaKhoi) WHERE l.MaLop=?`, [id])
@@ -48,7 +45,7 @@ export function academicRepository(db) {
       return rows
     },
     async reportGrades(termId, classId, subjectId) {
-      const [rows] = await db.execute(`SELECT e.MaLop,e.MaHocSinh,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet
+      const [rows] = await db.execute(`SELECT e.MaLop,e.MaHocSinh,s.MaMonHoc,${scoreCells('d')}
         FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
         JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
@@ -56,7 +53,7 @@ export function academicRepository(db) {
         WHERE e.MaHocKy=? AND ${stillStudying} AND (? IS NULL OR e.MaLop=?) AND (? IS NULL OR s.MaMonHoc=?)
         AND (? IS NOT NULL OR s.TinhVaoTongKet=1) ORDER BY e.MaLop,e.MaHocSinh,s.MaMonHoc`,
       [termId, classId, classId, subjectId, subjectId, subjectId])
-      return rows
+      return withScores(rows)
     },
     gradebookHeader({ classId, termId, subjectId }) {
       return first('SELECT MaBangDiem,PhienBan FROM BANGDIEM WHERE MaLop=? AND MaHocKy=? AND MaMonHoc=?',
@@ -72,8 +69,6 @@ export function academicRepository(db) {
       const [result] = await db.execute(`UPDATE HOCSINH SET HoTen=?,GioiTinh=?,NgaySinh=?,DiaChi=?,Email=?,PhienBan=PhienBan+1
         WHERE MaHocSinh=? AND PhienBan=?`, [name, gender, birth, address, email, id, version])
       if (result.affectedRows !== 1) throw conflict('Student version changed')
-      await db.execute('UPDATE TAIKHOAN SET Email=?,PhienBan=PhienBan+1 WHERE MaHocSinh=? AND BINARY Email <> BINARY ?',
-        [email, id, email])
     },
     async findStudent(id) {
       return first(`SELECT ${studentColumns} FROM HOCSINH h WHERE h.MaHocSinh=?`, [id])
@@ -125,23 +120,23 @@ export function academicRepository(db) {
       return rows
     },
     async gradebook(classId, termId, subjectId) {
-      const [rows] = await db.execute(`SELECT e.MaHocSinh,h.HoTen,b.MaBangDiem,b.PhienBan,g.Diem15Phut,g.Diem1Tiet
+      const [rows] = await db.execute(`SELECT e.MaHocSinh,h.HoTen,b.MaBangDiem,b.PhienBan,${scoreCells('g')}
         FROM XEPLOP e JOIN HOCSINH h ON h.MaHocSinh=e.MaHocSinh JOIN HOCKY k ON k.MaHocKy=e.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=?
         LEFT JOIN CTBANGDIEMMON g ON g.MaBangDiem=b.MaBangDiem AND g.MaHocSinh=e.MaHocSinh
         WHERE e.MaLop=? AND e.MaHocKy=? AND ${stillStudying} ORDER BY e.MaHocSinh`, [subjectId, classId, termId])
-      return rows
+      return withScores(rows)
     },
     async results(studentId, termId, subjectIds) {
       if (subjectIds?.length === 0) return []
       const filter = subjectIds ? ' AND s.MaMonHoc IN (' + subjectIds.map(() => '?').join(',') + ')' : ''
-      const [rows] = await db.execute(`SELECT s.MaMonHoc,m.TenMonHoc,e.MaLop,d.Diem15Phut,d.Diem1Tiet
+      const [rows] = await db.execute(`SELECT s.MaMonHoc,m.TenMonHoc,e.MaLop,${scoreCells('d')}
         FROM MONHOCKY s JOIN MONHOC m ON m.MaMonHoc=s.MaMonHoc
         LEFT JOIN XEPLOP e ON e.MaHocSinh=? AND e.MaHocKy=s.MaHocKy
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=s.MaHocKy AND b.MaMonHoc=s.MaMonHoc
         LEFT JOIN CTBANGDIEMMON d ON d.MaBangDiem=b.MaBangDiem AND d.MaHocSinh=e.MaHocSinh
         WHERE s.MaHocKy=? AND s.TinhVaoTongKet=1${filter} ORDER BY s.MaMonHoc`, [studentId, termId, ...(subjectIds ?? [])])
-      return rows
+      return withScores(rows)
     },
     async termSubjects(termId) {
       const [rows] = await db.execute(`SELECT m.MaMonHoc,m.TenMonHoc,m.HoatDong,p.TinhVaoTongKet
@@ -183,13 +178,18 @@ export function academicRepository(db) {
         [gradebookId, version])
       if (result.affectedRows !== 1) throw conflict('Gradebook version changed')
     },
-    async writeGrade({ gradebookId, studentId, termId, classId, shortScore, periodScore }) {
+    // `scores`: { mã loại điểm: [điểm lần 1, lần 2, ...] }, ô trống là null và không lưu dòng nào.
+    async writeGrade({ gradebookId, studentId, termId, classId, scores }) {
       requireTransaction(db)
-      await db.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop,Diem15Phut,Diem1Tiet)
-        VALUES (?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE
-        MaLop=incoming.MaLop, MaHocKy=incoming.MaHocKy,
-        Diem15Phut=incoming.Diem15Phut, Diem1Tiet=incoming.Diem1Tiet`,
-      [gradebookId, studentId, termId, classId, scoreDecimal(shortScore), scoreDecimal(periodScore)])
+      await db.execute(`INSERT INTO CTBANGDIEMMON (MaBangDiem,MaHocSinh,MaHocKy,MaLop) VALUES (?,?,?,?) AS incoming
+        ON DUPLICATE KEY UPDATE MaLop=incoming.MaLop, MaHocKy=incoming.MaHocKy`, [gradebookId, studentId, termId, classId])
+      await db.execute('DELETE FROM DIEMTHANHPHAN WHERE MaBangDiem=? AND MaHocSinh=?', [gradebookId, studentId])
+      const cells = Object.entries(scores).flatMap(([code, list]) => list
+        .flatMap((value, index) => (scoreDecimal(value) === null ? [] : [[gradebookId, studentId, code, index + 1, value]])))
+      if (cells.length) {
+        await db.execute(`INSERT INTO DIEMTHANHPHAN (MaBangDiem,MaHocSinh,MaLoaiDiem,Lan,Diem)
+          VALUES ${cells.map(() => '(?,?,?,?,?)').join(',')}`, cells.flat())
+      }
     },
   }
 }

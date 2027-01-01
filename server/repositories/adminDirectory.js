@@ -1,4 +1,5 @@
 import { stillStudying } from './academic.js'
+import { scoreCells, termScoreTypes, withScores } from './scores.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 // DAL cho các màn Admin: đọc toàn bộ dữ liệu học vụ của một năm học và ghi lớp, tài khoản.
@@ -18,9 +19,11 @@ export function adminDirectoryRepository(db) {
     years() {
       return all('SELECT MaNamHoc,NamBatDau,NgayBatDau,NgayKetThuc FROM NAMHOC ORDER BY NamBatDau')
     },
-    terms(yearId) {
-      return all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot,NguongMonKhiChot,NguongKyKhiChot FROM HOCKY
+    async terms(yearId) {
+      const terms = await all(`SELECT MaHocKy,MaNamHoc,SoKy,NgayBatDau,NgayKetThuc,DaChot,NguongMonKhiChot,NguongKyKhiChot FROM HOCKY
         WHERE MaNamHoc=? ORDER BY SoKy`, [yearId])
+      for (const term of terms) term.LoaiDiem = await termScoreTypes(db, term.MaHocKy)
+      return terms
     },
     levels() {
       return all('SELECT MaKhoi,TenKhoi FROM KHOI ORDER BY TenKhoi')
@@ -59,9 +62,9 @@ export function adminDirectoryRepository(db) {
     gradebooks(yearId) {
       return all('SELECT MaBangDiem,MaLop,MaHocKy,MaMonHoc,PhienBan FROM BANGDIEM WHERE MaNamHoc=?', [yearId])
     },
-    grades(yearId) {
-      return all(`SELECT b.MaLop,b.MaHocKy,b.MaMonHoc,d.MaHocSinh,d.Diem15Phut,d.Diem1Tiet
-        FROM CTBANGDIEMMON d JOIN BANGDIEM b USING (MaBangDiem) WHERE b.MaNamHoc=?`, [yearId])
+    async grades(yearId) {
+      return withScores(await all(`SELECT b.MaLop,b.MaHocKy,b.MaMonHoc,d.MaHocSinh,${scoreCells('d')}
+        FROM CTBANGDIEMMON d JOIN BANGDIEM b USING (MaBangDiem) WHERE b.MaNamHoc=?`, [yearId]))
     },
     accounts() {
       return all(`SELECT ${accountColumns} FROM TAIKHOAN ORDER BY MaTaiKhoan`)

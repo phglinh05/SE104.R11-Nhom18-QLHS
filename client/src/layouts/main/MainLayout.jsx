@@ -7,7 +7,7 @@ import { AppHeader } from './AppHeader.jsx'
 import { AppSidebar, SecondarySidebar } from './AppSidebar.jsx'
 import styles from './MainLayout.module.css'
 
-export default function MainLayout({ role, menu, activeMenu, activeRoute, breadcrumbs, accountLabel, onLogout, outletContext }) {
+export default function MainLayout({ role, menu, activeMenu, activeRoute, breadcrumbs, accountLabel, onLogout, onAccountSettings, outletContext }) {
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 48rem)').matches,
   )
@@ -68,7 +68,7 @@ export default function MainLayout({ role, menu, activeMenu, activeRoute, breadc
           setCollapsed(true)
         }}
         onToggleModule={toggleModule} accountName={accountLabel ?? 'Tài khoản demo'}
-        roleLabel={navigation.accountLabel} onLogout={onLogout} />
+        roleLabel={navigation.accountLabel} onLogout={onLogout} onAccountSettings={onAccountSettings} />
       <SecondarySidebar id={secondaryId} title={secondaryTitle} sections={sections}
         activeRoute={activeRoute} onClose={closeSecondary} headingRef={headingRef} />
       <div className={styles.workspace}>

@@ -7,6 +7,17 @@
 .fields label { width: 100%; }
 .fields small { font-weight: var(--font-weight-regular); color: var(--color-text-secondary); }
 .fields small[role='alert'], .fields input[aria-invalid='true'] + small { color: var(--color-error); }
+.classActions { align-items: end; }
+.classActions > a { display: inline-flex; align-items: center; min-block-size: var(--control-height, 40px); }
+.classForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12) var(--space-16);
+  padding-block-start: var(--space-12);
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+.classForm > label { width: 100%; }
+.classFormActions { grid-column: 1 / -1; }
 .footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); padding: var(--space-16) var(--space-24); border-block-start: var(--border-width) solid var(--color-border); }
 .accountForm { padding: var(--space-24); }
 .accountFields { display: grid; gap: var(--space-12) var(--space-16); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
@@ -19,5 +30,5 @@
   .section { grid-template-columns: minmax(0, 1fr); }
 }
 @container workspace (max-width: 34rem) {
-  .accountFields { grid-template-columns: minmax(0, 1fr); }
+  .accountFields, .classForm { grid-template-columns: minmax(0, 1fr); }
 }

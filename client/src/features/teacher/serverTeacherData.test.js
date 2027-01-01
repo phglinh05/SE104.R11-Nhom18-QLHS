@@ -6,9 +6,9 @@ import { saveTeacherGrades, teacherScope } from './teacherData.js'
 
 const dto = {
   teacher: { id: 1, name: 'Nguyễn Minh An', email: 'gv01@example.test' }, account: { username: 'gv01', email: 'gv01@example.test' },
-  currentTermId: 11, policy: { subjectPass: '5.00', semesterPass: '5.00' },
+  currentTermId: 11, policy: { subjectPass: '5.00', semesterPass: '5.00', minScore: '0.00', maxScore: '10.00' },
   terms: [{
-    id: 11, number: 1, closed: false,
+    id: 11, number: 1, scoreTypes: [{ code: '15PHUT', name: 'Điểm 15 phút', columns: 1, weight: '1.00' }, { code: '1TIET', name: 'Điểm 1 tiết', columns: 1, weight: '2.00' }], closed: false,
     classes: [{ id: 5, name: '10A1', level: '10', active: true, homeroomTeacherId: 1, homeroomTeacher: 'Nguyễn Minh An' },
       { id: 6, name: '10A2', level: '10', active: true, homeroomTeacherId: null, homeroomTeacher: null }],
     students: [{ id: 7, name: 'An', classId: 5 }, { id: 8, name: 'Bình', classId: 5 }, { id: 9, name: 'Chi', classId: 6 }],
@@ -16,8 +16,8 @@ const dto = {
     teaching: [{ classId: 5, subjectId: 1, teacherId: 1, teacher: 'Nguyễn Minh An' }, { classId: 5, subjectId: 2, teacherId: 2, teacher: 'Trần Hồng Hà' },
       { classId: 6, subjectId: 1, teacherId: 1, teacher: 'Nguyễn Minh An' }],
     gradebooks: [{ classId: 5, subjectId: 1, version: 3 }],
-    grades: [{ classId: 5, subjectId: 1, studentId: 7, shortScore: '0.00', periodScore: '7.50' },
-      { classId: 5, subjectId: 1, studentId: 8, shortScore: '8.00', periodScore: null }],
+    grades: [{ classId: 5, subjectId: 1, studentId: 7, scores: { '15PHUT': ['0.00'], '1TIET': ['7.50'] } },
+      { classId: 5, subjectId: 1, studentId: 8, scores: { '15PHUT': ['8.00'] } }],
     reports: [],
   }, { id: 12, number: 2, closed: true, classes: [], students: [], subjects: [], teaching: [], gradebooks: [], grades: [], reports: [] }],
 }
@@ -40,10 +40,10 @@ test('lưu điểm chỉ gửi dòng thay đổi kèm version của bảng đi�
   const before = toTeacherData(dto, '1')
   const batch = { classId: 'LOP005', subjectId: 'MH001', term: '1', draft: { HS007: ['0', '7,5'], HS008: ['10', ''] } }
   assert.deepEqual(gradeRequests(dto, '1', before, saveTeacherGrades(before, 'GV001', batch)), [{ url: '/classes/5/gradebook',
-    body: { termId: 11, subjectId: 1, version: 3, entries: [{ studentId: 8, shortScore: '10', periodScore: null }] } }])
+    body: { termId: 11, subjectId: 1, version: 3, entries: [{ studentId: 8, scores: { '15PHUT': ['10'], '1TIET': [null] } }] } }])
   const fresh = saveTeacherGrades(before, 'GV001', { ...batch, classId: 'LOP006', draft: { HS009: ['7.25', '0'] } })
   assert.deepEqual(gradeRequests(dto, '1', before, fresh)[0].body,
-    { termId: 11, subjectId: 1, version: 0, entries: [{ studentId: 9, shortScore: '7.25', periodScore: '0' }] })
+    { termId: 11, subjectId: 1, version: 0, entries: [{ studentId: 9, scores: { '15PHUT': ['7.25'], '1TIET': ['0'] } }] })
   assert.throws(() => saveTeacherGrades(before, 'GV001', { ...batch, subjectId: 'MH002' }), /Phân công đã thay đổi/)
 })
 
@@ -61,8 +61,23 @@ test('điểm tối đa hai chữ số thập phân; TB học kỳ đúng bằng
 test('học kỳ đã chốt: vẫn xem được bảng điểm theo điểm đạt lúc chốt nhưng không sửa', () => {
   const closed = { ...dto, terms: [{ ...dto.terms[0], closed: true, policy: { subjectPass: '4.00', semesterPass: '4.50' } }] }
   const data = toTeacherData(closed, '1')
-  assert.deepEqual(data.regulations, { subjectPass: 4, semesterPass: 4.5 })
+  assert.deepEqual(data.regulations, { minScore: 0, maxScore: 10, subjectPass: 4, semesterPass: 4.5 })
   const scope = teacherScope(data, data.accounts[0].profileId, '1')
   assert.ok(scope.slots.length > 0)
   assert.ok(scope.slots.every(row => !row.writable))
+})
+
+test('nhiều cột điểm: đọc, tính trung bình theo hệ số và gửi lại đúng từng loại điểm', () => {
+  const scoreTypes = [{ code: '15PHUT', name: 'Điểm 15 phút', columns: 2, weight: '1.00' }, { code: '1TIET', name: 'Điểm 1 tiết', columns: 1, weight: '1.50' },
+    { code: 'CUOIKY', name: 'Điểm cuối kỳ', columns: 1, weight: '3.00' }]
+  const many = { ...dto, policy: { ...dto.policy, maxScore: '9.00' }, terms: [{ ...dto.terms[0], scoreTypes,
+    grades: [{ classId: 5, subjectId: 1, studentId: 7, scores: { '15PHUT': ['8.00', null], '1TIET': ['6.00'], CUOIKY: ['5.00'] } }] }] }
+  const before = toTeacherData(many, '1')
+  assert.deepEqual(before.marks['HS007/MH001/1'], [8, null, 6, 5])
+  const batch = { classId: 'LOP005', subjectId: 'MH001', term: '1' }
+  const after = saveTeacherGrades(before, 'GV001', { ...batch, draft: { HS007: ['8', '7', '6', '5'] } })
+  assert.deepEqual(gradeRequests(many, '1', before, after)[0].body.entries, [{ studentId: 7, scores: { '15PHUT': ['8', '7'], '1TIET': ['6'], CUOIKY: ['5'] } }])
+  assert.equal(teacherScope(after, 'GV001', '1').slots.find(row => row.key === 'LOP005/MH001/1').completed, 1)
+  assert.throws(() => saveTeacherGrades(before, 'GV001', { ...batch, draft: { HS007: ['9,5', '7', '6', '5'] } }), /từ 0 đến 9/)
+  assert.throws(() => saveTeacherGrades(before, 'GV001', { ...batch, draft: { HS007: ['8', '7'] } }), /Số cột điểm/)
 })

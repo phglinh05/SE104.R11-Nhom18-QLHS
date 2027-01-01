@@ -25,17 +25,19 @@ const credentials = {
   findById: async accountId => accounts.find(row => row.MaTaiKhoan === accountId) ?? null,
 }
 
+const scoreTypes = [{ MaLoaiDiem: '15PHUT', TenLoaiDiem: 'Điểm 15 phút', SoCot: 1, HeSo: '1.00' },
+  { MaLoaiDiem: '1TIET', TenLoaiDiem: 'Điểm 1 tiết', SoCot: 1, HeSo: '2.00' }]
 const academic = {
   findStudent: async studentId => (studentId === 7 ? { MaHocSinh: 7, HoTen: 'Nguyễn Gia An', GioiTinh: 'Nữ',
     NgaySinh: '2010-03-12', DiaChi: 'TP. HCM', Email: 'hs7@example.test' } : null),
   enrollmentHistory: async () => [{ MaHocKy: 11, SoKy: 1, MaNamHoc: 3, NamBatDau: 2026, MaLop: 5, TenLop: '10A1' }],
-  findTerm: async termId => (termId === 11 ? { MaHocKy: 11, SoKy: 1, NamBatDau: 2026, DaChot: 0 } : null),
+  findTerm: async termId => (termId === 11 ? { MaHocKy: 11, SoKy: 1, NamBatDau: 2026, DaChot: 0, LoaiDiem: scoreTypes } : null),
   findClass: async () => ({ MaLop: 5, TenLop: '10A1', TenKhoi: '10', MaNamHoc: 3 }),
   roster: async () => [{ MaHocSinh: 7, HoTen: 'Nguyễn Gia An' }, { MaHocSinh: 10, HoTen: 'Trần Minh Anh' }],
   results: async () => [
-    { MaMonHoc: 1, TenMonHoc: 'Toán', Diem15Phut: '9.00', Diem1Tiet: '6.00' },
-    { MaMonHoc: 2, TenMonHoc: 'Ngữ văn', Diem15Phut: '0.00', Diem1Tiet: '0.00' },
-    { MaMonHoc: 3, TenMonHoc: 'Tin học', Diem15Phut: null, Diem1Tiet: '8.00' },
+    { MaMonHoc: 1, TenMonHoc: 'Toán', Diem: { '15PHUT': ['9.00'], '1TIET': ['6.00'] } },
+    { MaMonHoc: 2, TenMonHoc: 'Ngữ văn', Diem: { '15PHUT': ['0.00'], '1TIET': ['0.00'] } },
+    { MaMonHoc: 3, TenMonHoc: 'Tin học', Diem: { '1TIET': ['8.00'] } },
   ],
 }
 const admin = {
@@ -137,6 +139,10 @@ test('đăng nhập đúng 3 vai trò, /me, đăng xuất thu hồi phiên, khô
     const teacherToken = await login('review.gv01')
     assert.deepEqual((await call('/auth/me', { token: teacherToken })).body.user.profileId, 2)
     assert.equal((await call('/dashboard', { token: teacherToken })).status, 403)
+    for (const token of [adminToken, teacherToken, ok.body.token]) {
+      assert.equal((await call('/auth/me', { token, method: 'PATCH',
+        body: { name: 'Changed name', username: 'changed', email: 'changed@example.test' } })).status, 404)
+    }
 
     assert.equal((await call('/auth/logout', { method: 'POST', token: ok.body.token })).status, 204)
     const after = await call('/auth/me', { token: ok.body.token })
@@ -188,10 +194,10 @@ test('kết quả học tập: TB theo công thức chung, điểm 0 khác đi�
     const [math, literature, informatics] = result.body.subjects
     assert.equal(math.average, 7)
     assert.equal(math.status, 'passed')
-    assert.equal(literature.shortScore, 0)
+    assert.equal(literature.scores['15PHUT'][0], 0)
     assert.equal(literature.average, 0)
     assert.equal(literature.status, 'failed')
-    assert.equal(informatics.shortScore, null)
+    assert.equal(informatics.scores['15PHUT'], undefined)
     assert.equal(informatics.average, null)
     assert.equal(informatics.status, 'missing')
     assert.deepEqual(result.body.counts, { passed: 1, failed: 1, missing: 1 })

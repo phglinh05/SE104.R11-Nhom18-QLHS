@@ -1,8 +1,8 @@
 # Roadmap hoàn thiện workspace TS SIS
 
-Bản frontend đã qua checkpoint kỹ thuật. Kết quả hardening, giới hạn của dữ liệu demo và các điểm tích hợp nằm trong [Frontend Completion Audit](FRONTEND_COMPLETION_AUDIT.md). Phase 12.2 chờ nhóm duyệt checkpoint Git và các điều kiện backend.
+Tài liệu này ghi lại đặc tả và kế hoạch của các phase frontend. Xem [đặc tả màn hình](SCREEN_SPECIFICATION.md) và [hợp đồng API](../API_CONTRACT_INVENTORY.md) để đối chiếu các luồng đã triển khai.
 
-**Tiến độ** · Phase 14.1–14.3 và review Phase 12.1 đã hoàn tất. Phase 12.2–12.6 tiếp tục sau khi duyệt quyết định dữ liệu và xác minh MySQL. Phase 13 là điều kiện mở workspace và API nghiệp vụ trên production. [Bàn giao Phase 14.3](FRONTEND_INTEGRATION_AUDIT.md) · [Database & Backend Audit](../DATABASE_BACKEND_AUDIT.md)
+Các mốc Phase 12 và Phase 14 trong tài liệu là mốc lịch sử của kế hoạch triển khai.
 
 ## Chuẩn đối chiếu từ Admin Workspace
 
@@ -64,14 +64,14 @@ Header dùng cùng cấu trúc với Admin. Phiên Giáo viên lấy hồ sơ li
 
 Luồng tách hồ sơ cá nhân khỏi tổng quan lớp và lối vào sổ điểm theo ngữ cảnh tham khảo PowerTeacher Pro. Layout và nhận diện tiếp tục theo Admin Workspace. [Students](https://ps.powerschool-docs.com/powerteacher-pro/latest/students) · [Navigating PowerTeacher Pro](https://ps.powerschool-docs.com/powerteacher-pro/latest/navigating-powerteacher-pro)
 
-Giới hạn cần review 12.1: mô hình hiện tại lưu chủ nhiệm theo lớp và giảng dạy theo lớp–môn–kỳ. Scope báo cáo lịch sử xác định theo phân công hiện có, chưa có lịch sử hiệu lực phân công theo thời điểm lập. Backend cần chốt quyền lịch sử, recheck phân công trong giao dịch lưu điểm, và cấp bản xuất đã lọc theo danh tính thật. [Database audit](../DATABASE_BACKEND_AUDIT.md)
+Yêu cầu thiết kế lưu chủ nhiệm theo lớp và giảng dạy theo lớp–môn–kỳ. Quyền lịch sử theo thời điểm lập phụ thuộc chính sách hiệu lực phân công. [Quyết định database](../DATABASE_DESIGN_DECISIONS.md)
 
 ## Phase 14.2 — Đặc tả Student Workspace
 
 | Màn hình | Nội dung và tương tác | Phạm vi/kiểm tra |
 |---|---|---|
 | Trang chủ · `/student/dashboard` | Tóm tắt lớp hiện tại và kết quả kỳ đã chọn, có liên kết Kết quả học tập. | Hồ sơ cá nhân. Chưa xếp lớp hoặc thiếu điểm có trạng thái riêng. |
-| Kết quả học tập · `/student/grades` | Lọc kỳ, bảng môn, điểm 15 phút, điểm 1 tiết, TB môn và kết quả kỳ từ quy tắc hiện hành. | Chỉ đọc điểm của hồ sơ đang xem, kể cả khi URL chứa mã khác. Giữ ô chưa nhập và trạng thái chưa đủ điểm. |
+| Kết quả học tập · `/student/grades` | Lọc kỳ, bảng môn, các cột điểm 15 phút, 1 tiết, cuối kỳ theo quy định của kỳ, TB môn và kết quả kỳ theo công thức của kỳ. | Chỉ đọc điểm của hồ sơ đang xem, kể cả khi URL chứa mã khác. Giữ ô chưa nhập và trạng thái chưa đủ điểm. |
 | Lớp của tôi · `/student/class` | Tên lớp, khối, chủ nhiệm và tên giáo viên bộ môn theo học kỳ. | Hiển thị lớp từ `student.classId`. Chỉ hiển thị tên giáo viên trong các phân công của lớp. |
 | Hồ sơ cá nhân · `/student/profile` | Thông tin định danh và liên hệ của bản thân theo mẫu hồ sơ chung. | Chỉ đọc từ hồ sơ liên kết. |
 
@@ -136,4 +136,4 @@ Giữ nguyên token, 29 route, công thức và kho nghiệp vụ. Kiểm tra c�
 | Báo cáo | Ánh xạ phạm vi xem/xuất đã duyệt của Teacher vào API. Chốt dữ liệu hiệu lực phân công và snapshot cần giữ để lọc theo lớp và phục dựng tài liệu an toàn. |
 | Danh mục và chính sách | Chốt 9 môn từ tài liệu nghiệp vụ, mapping trạng thái, danh mục kỳ và quy định đang áp dụng. |
 
-Các phát hiện 14.1–14.3 đã được đối chiếu trong [Database & Data Model Audit](../DATABASE_BACKEND_AUDIT.md). [Danh mục API](../API_CONTRACT_INVENTORY.md) ghi các endpoint dùng chung và điểm tích hợp xác thực. Endpoint, schema và các quyết định nghiệp vụ còn mở chờ duyệt.
+[Danh mục API](../API_CONTRACT_INVENTORY.md) ghi các endpoint dùng chung và điểm tích hợp xác thực. [Quyết định database](../DATABASE_DESIGN_DECISIONS.md) ghi các vấn đề nghiệp vụ cần đối chiếu.

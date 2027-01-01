@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiMessage, http } from '../../api/http.js'
+import { markFromDto, scoreColumns, toScoreTypes } from '../admin/academics/academicData.js'
 import { feId } from '../admin/academics/serverAcademicData.js'
 
 // Dữ liệu các màn Học sinh lấy từ GET /api/dashboard, chuyển sang đúng dạng `view` mà StudentWorkspace đang dùng.
@@ -10,8 +11,9 @@ const yearsOf = dto => [...new Set(dto.terms.map(row => row.yearStart))]
 
 export function toStudentView(dto, semester, year = dto.terms.find(row => row.termId === dto.termId)?.yearStart) {
   const current = dto.terms.find(row => row.termId === dto.termId)
+  const types = toScoreTypes(dto.results?.term?.scoreTypes)
   const results = (dto.results?.subjects ?? []).map(row => ({
-    id: feId('subject', row.id), name: row.name, shortScore: row.shortScore, periodScore: row.periodScore,
+    id: feId('subject', row.id), name: row.name, scores: markFromDto(row, types),
     average: row.average, status: statuses[row.status],
   }))
   const counts = dto.results?.counts ?? { passed: 0, failed: 0, missing: 0 }
@@ -25,6 +27,7 @@ export function toStudentView(dto, semester, year = dto.terms.find(row => row.te
     current: now && { name: now.name, level: now.level, homeroom: now.homeroom ?? undefined },
     year, years: yearsOf(dto), yearResult: dto.yearResult ?? null,
     account: dto.account && { ...dto.account, role: 'STUDENT', locked: false },
+    scoreColumns: scoreColumns(types),
     closed: Boolean(dto.results?.term?.closed),
     results,
     counts: { pass: counts.passed, fail: counts.failed, missing: counts.missing },

@@ -72,4 +72,6 @@ Chạy `npm.cmd run dev --prefix client` trên Windows rồi mở `http://localh
 
 `client/src/components/auth/AuthModal.jsx` nhận `open` và `onClose`. Route `/` nối `LandingPage.onOpenAuth` với trạng thái modal, nạp module khi mở lần đầu và giữ Landing Page được mount. Ant Design Modal quản lý nút đóng, Escape, overlay, khóa cuộn và focus. Nội dung form được tháo sau khi đóng.
 
-`LoginForm` nhận `onSubmit` từ Ant Design Form sau khi validation qua. Đây là điểm tích hợp cho API tương lai. Callback hiện tại và `onForgotPassword` chỉ hiển thị thông báo chưa kết nối backend. Modal chỉ có giao diện đăng nhập. Tài khoản do người quản lý hệ thống cấp trong nghiệp vụ sẽ triển khai sau. Xem bố cục, responsive và motion trong [UI Guidelines](UI_GUIDELINES.md#authentication-modal).
+`LoginForm` gửi thông tin đăng nhập đến API xác thực. Mục Quên mật khẩu hiển thị email hỗ trợ của quản trị viên. Modal chỉ có giao diện đăng nhập. Xem bố cục, responsive và motion trong [UI Guidelines](UI_GUIDELINES.md#authentication-modal).
+
+Khi đăng nhập thật, bấm tên tài khoản ở cuối Sidebar để mở `AccountSettings`. Họ tên, tên đăng nhập và email hiển thị chỉ đọc. Cả ba vai trò có thể đổi mật khẩu bằng mật khẩu hiện tại và phải đăng nhập lại sau khi đổi thành công. Chỉ Admin cập nhật hồ sơ và thông tin tài khoản trong khu vực quản trị. Email tài khoản mới được tạo từ tên đăng nhập với đuôi `@tssis.edu.vn`.

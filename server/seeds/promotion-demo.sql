@@ -17,6 +17,9 @@ INSERT INTO HOCKY (MaNamHoc, SoKy, NgayBatDau, NgayKetThuc, DaChot, NguongMonKhi
   SELECT @truoc, d.so, d.dau, d.cuoi, 1, t.DiemDatMon, t.DiemDatHocKy, t.PhienBan, d.cuoi
   FROM (SELECT 1 AS so, '2025-09-05' AS dau, '2026-01-15' AS cuoi UNION ALL SELECT 2, '2026-01-16', '2026-05-31') d
   JOIN THAMSO t ON t.Id = 1;
+-- Kỳ đã chốt giữ công thức lúc chốt: khi đó chưa có điểm cuối kỳ
+INSERT INTO LOAIDIEMHOCKY (MaHocKy, MaLoaiDiem, SoCot, HeSo)
+  SELECT k.MaHocKy, l.MaLoaiDiem, IF(l.MaLoaiDiem = 'CUOIKY', 0, 1), l.HeSo FROM HOCKY k CROSS JOIN LOAIDIEM l WHERE k.MaNamHoc = @truoc;
 INSERT INTO MONHOCKY (MaHocKy, MaMonHoc) SELECT k.MaHocKy, m.MaMonHoc FROM HOCKY k CROSS JOIN MONHOC m WHERE k.MaNamHoc = @truoc;
 INSERT INTO LOP (MaKhoi, MaNamHoc, TenLop) SELECT MaKhoi, @truoc, '10A1' FROM KHOI WHERE TenKhoi = '10';
 SET @lopcu = LAST_INSERT_ID();
@@ -40,20 +43,25 @@ INSERT INTO BANGDIEM (MaLop, MaNamHoc, MaHocKy, MaMonHoc)
   JOIN HOCKY k ON k.MaNamHoc = l.MaNamHoc JOIN MONHOCKY s ON s.MaHocKy = k.MaHocKy
   WHERE l.MaLop IN (@lopcu, @lop10) OR (l.MaLop = @lop11 AND k.MaHocKy = @hk1);
 -- Điểm lệch nhẹ theo môn và học kỳ; hs203 năm trước dưới 5 nên chưa đạt, điểm năm nay chưa nhập
-INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop, Diem15Phut, Diem1Tiet)
-  SELECT b.MaBangDiem, h.MaHocSinh, b.MaHocKy, b.MaLop, d.goc + (b.MaMonHoc % 4) * 0.5 + IF(k.SoKy = 2, 0.25, 0) - IF(b.MaNamHoc = @nam, 0.5, 0),
-    d.goc + ((b.MaMonHoc + k.SoKy) % 3) * 0.5 + IF(k.SoKy = 2, 0.25, 0) - IF(b.MaNamHoc = @nam, 0.5, 0)
+INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop)
+  SELECT b.MaBangDiem, h.MaHocSinh, b.MaHocKy, b.MaLop
   FROM BANGDIEM b JOIN HOCKY k ON k.MaHocKy = b.MaHocKy
   JOIN XEPLOP x ON x.MaLop = b.MaLop AND x.MaHocKy = b.MaHocKy
   JOIN HOCSINH h ON h.MaHocSinh = x.MaHocSinh
+  WHERE b.MaLop IN (@lopcu, @lop10, @lop11) AND h.Email IN ('hs201@example.test', 'hs202@example.test', 'hs203@example.test', 'hs204@example.test')
+    AND NOT (h.Email = 'hs203@example.test' AND b.MaNamHoc = @nam)
+    AND (h.Email <> 'hs202@example.test' OR (k.SoKy = 1 AND b.MaMonHoc IN (SELECT MaMonHoc FROM MONHOC WHERE TenMonHoc IN ('Toán', 'Vật lí', 'Hóa học', 'Ngữ văn', 'Lịch sử'))));
+INSERT INTO DIEMTHANHPHAN (MaBangDiem, MaHocSinh, MaLoaiDiem, Lan, Diem)
+  SELECT c.MaBangDiem, c.MaHocSinh, l.MaLoaiDiem, 1,
+    d.goc + IF(l.MaLoaiDiem = '1TIET', (b.MaMonHoc + k.SoKy) % 3, b.MaMonHoc % 4) * 0.5 + IF(k.SoKy = 2, 0.25, 0) - IF(b.MaNamHoc = @nam, 0.5, 0)
+  FROM CTBANGDIEMMON c JOIN BANGDIEM b ON b.MaBangDiem = c.MaBangDiem JOIN HOCKY k ON k.MaHocKy = b.MaHocKy
+  JOIN HOCSINH h ON h.MaHocSinh = c.MaHocSinh JOIN MONHOC m ON m.MaMonHoc = b.MaMonHoc
   JOIN (SELECT 'hs201@example.test' AS email, 7.50 AS goc UNION ALL SELECT 'hs202@example.test', 6.00
         UNION ALL SELECT 'hs203@example.test', 3.50 UNION ALL SELECT 'hs204@example.test', 7.00) d ON d.email = h.Email
-  WHERE b.MaLop IN (@lopcu, @lop10, @lop11) AND NOT (h.Email = 'hs203@example.test' AND b.MaNamHoc = @nam)
-    AND (h.Email <> 'hs202@example.test' OR (k.SoKy = 1 AND b.MaMonHoc IN (SELECT MaMonHoc FROM MONHOC WHERE TenMonHoc IN ('Toán', 'Vật lí', 'Hóa học', 'Ngữ văn', 'Lịch sử'))));
--- hs202: môn Lịch sử mới có điểm 15 phút
-UPDATE CTBANGDIEMMON d JOIN BANGDIEM b ON b.MaBangDiem = d.MaBangDiem JOIN MONHOC m ON m.MaMonHoc = b.MaMonHoc
-  JOIN HOCSINH h ON h.MaHocSinh = d.MaHocSinh SET d.Diem1Tiet = NULL
-  WHERE h.Email = 'hs202@example.test' AND m.TenMonHoc = 'Lịch sử';
+  CROSS JOIN LOAIDIEM l
+  WHERE NOT (l.MaLoaiDiem = 'CUOIKY' AND b.MaNamHoc = @truoc)
+    -- hs202: môn Lịch sử mới có điểm 15 phút
+    AND NOT (h.Email = 'hs202@example.test' AND m.TenMonHoc = 'Lịch sử' AND l.MaLoaiDiem <> '15PHUT');
 INSERT INTO TAIKHOAN (TenDangNhap, Email, VaiTro, MaHocSinh, BiKhoa)
   SELECT SUBSTRING_INDEX(Email, '@', 1), Email, 'STUDENT', MaHocSinh, 1 FROM HOCSINH
   WHERE Email IN ('hs201@example.test', 'hs202@example.test', 'hs203@example.test');

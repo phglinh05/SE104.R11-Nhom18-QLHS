@@ -1,4 +1,5 @@
 import { stillStudying } from './academic.js'
+import { scoreCells, withScores } from './scores.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 // DAL cho năm học, xét lên lớp, chuyển lớp và xóa lớp/môn.
@@ -53,18 +54,18 @@ export function schoolYearRepository(db) {
         WHERE n.NamBatDau<?${studentIds ? ` AND e.MaHocSinh IN (${marks(studentIds)})` : ''} GROUP BY e.MaHocSinh`,
       [startYear, ...(studentIds ?? [])])
     },
-    yearGrades(yearId, studentIds) {
-      return all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,d.Diem15Phut,d.Diem1Tiet
+    async yearGrades(yearId, studentIds) {
+      return withScores(await all(`SELECT e.MaHocSinh,e.MaHocKy,e.MaLop,l.TenLop,k.TenKhoi,s.MaMonHoc,${scoreCells('d')}
         FROM XEPLOP e JOIN LOP l ON l.MaLop=e.MaLop JOIN KHOI k ON k.MaKhoi=l.MaKhoi
         LEFT JOIN MONHOCKY s ON s.MaHocKy=e.MaHocKy AND s.TinhVaoTongKet=1
         LEFT JOIN BANGDIEM b ON b.MaLop=e.MaLop AND b.MaHocKy=e.MaHocKy AND b.MaMonHoc=s.MaMonHoc
         LEFT JOIN CTBANGDIEMMON d ON d.MaBangDiem=b.MaBangDiem AND d.MaHocSinh=e.MaHocSinh
-        WHERE e.MaNamHoc=? AND e.MaHocSinh IN (${marks(studentIds)}) ORDER BY e.MaHocSinh,e.MaHocKy,s.MaMonHoc`, [yearId, ...studentIds])
+        WHERE e.MaNamHoc=? AND e.MaHocSinh IN (${marks(studentIds)}) ORDER BY e.MaHocSinh,e.MaHocKy,s.MaMonHoc`, [yearId, ...studentIds]))
     },
 
-    studentGrades(studentId, termId) {
-      return all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,d.Diem15Phut,d.Diem1Tiet FROM CTBANGDIEMMON d
-        JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem WHERE d.MaHocSinh=? AND d.MaHocKy=? ORDER BY b.MaMonHoc`, [studentId, termId])
+    async studentGrades(studentId, termId) {
+      return withScores(await all(`SELECT d.MaBangDiem,b.MaMonHoc,b.PhienBan,${scoreCells('d')} FROM CTBANGDIEMMON d
+        JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem WHERE d.MaHocSinh=? AND d.MaHocKy=? ORDER BY b.MaMonHoc`, [studentId, termId]))
     },
     removeStudentGrades(studentId, termId) {
       return write('DELETE FROM CTBANGDIEMMON WHERE MaHocSinh=? AND MaHocKy=?', [studentId, termId])
@@ -129,8 +130,7 @@ export function schoolYearRepository(db) {
       if ((await write('DELETE FROM LOP WHERE MaLop=? AND PhienBan=?', [classId, version])).affectedRows !== 1) throw conflict('Class version changed')
     },
     async subjectUsage(subjectId) {
-      const [row] = await all(`SELECT EXISTS(SELECT 1 FROM CTBANGDIEMMON d JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem
-          WHERE b.MaMonHoc=? AND (d.Diem15Phut IS NOT NULL OR d.Diem1Tiet IS NOT NULL)) AS grades,
+      const [row] = await all(`SELECT EXISTS(SELECT 1 FROM DIEMTHANHPHAN d JOIN BANGDIEM b ON b.MaBangDiem=d.MaBangDiem WHERE b.MaMonHoc=?) AS grades,
         EXISTS(SELECT 1 FROM BAOCAOTKMON WHERE MaMonHoc=?) AS reports,
         EXISTS(SELECT 1 FROM MONHOCKY s JOIN HOCKY k ON k.MaHocKy=s.MaHocKy WHERE s.MaMonHoc=? AND k.DaChot=1) AS closed`,
       [subjectId, subjectId, subjectId])

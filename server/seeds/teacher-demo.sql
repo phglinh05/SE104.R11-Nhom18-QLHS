@@ -21,10 +21,15 @@ INSERT INTO PHANCONGGIANGDAY (MaLop, MaHocKy, MaMonHoc, MaNamHoc, MaGiaoVien)
   WHERE l.MaLop IN (@a1, @a2) AND k.MaNamHoc = @nam AND (m.MaMonHoc = @toan OR (m.MaMonHoc = @van AND l.MaLop = @a1));
 -- Một bảng điểm dở dang: có điểm 0, có ô trống, có học sinh chưa nhập
 INSERT INTO BANGDIEM (MaLop, MaNamHoc, MaHocKy, MaMonHoc) VALUES (@a1, @nam, @hk1, @toan);
-INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop, Diem15Phut, Diem1Tiet)
-  SELECT b.MaBangDiem, h.MaHocSinh, @hk1, @a1, d.d15, d.d1t FROM BANGDIEM b
-  JOIN (SELECT 'hs001@example.test' AS email, 8.00 AS d15, 7.50 AS d1t UNION ALL SELECT 'hs002@example.test', 0.00, 6.00
-        UNION ALL SELECT 'hs003@example.test', 9.00, NULL) d
+INSERT INTO CTBANGDIEMMON (MaBangDiem, MaHocSinh, MaHocKy, MaLop)
+  SELECT b.MaBangDiem, h.MaHocSinh, @hk1, @a1 FROM BANGDIEM b
+  JOIN HOCSINH h ON h.Email IN ('hs001@example.test', 'hs002@example.test', 'hs003@example.test')
+  WHERE b.MaLop = @a1 AND b.MaHocKy = @hk1 AND b.MaMonHoc = @toan;
+INSERT INTO DIEMTHANHPHAN (MaBangDiem, MaHocSinh, MaLoaiDiem, Lan, Diem)
+  SELECT b.MaBangDiem, h.MaHocSinh, d.loai, 1, d.diem FROM BANGDIEM b
+  JOIN (SELECT 'hs001@example.test' AS email, '15PHUT' AS loai, 8.00 AS diem UNION ALL SELECT 'hs001@example.test', '1TIET', 7.50
+        UNION ALL SELECT 'hs002@example.test', '15PHUT', 0.00 UNION ALL SELECT 'hs002@example.test', '1TIET', 6.00
+        UNION ALL SELECT 'hs003@example.test', '15PHUT', 9.00) d
   JOIN HOCSINH h ON h.Email = d.email
   WHERE b.MaLop = @a1 AND b.MaHocKy = @hk1 AND b.MaMonHoc = @toan;
 INSERT INTO TAIKHOAN (TenDangNhap, Email, VaiTro, MaGiaoVien, BiKhoa) VALUES

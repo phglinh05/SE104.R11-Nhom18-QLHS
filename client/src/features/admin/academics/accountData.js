@@ -14,7 +14,8 @@ export function accountProfile(data, role, id) {
 
 export function accountIdentity(data, account) {
   const profile = accountProfile(data, account.role, account.profileId)
-  return { name: profile?.name ?? account.name, email: profile?.email ?? account.email }
+  return { name: profile?.name ?? account.name,
+    email: account.email?.endsWith('@tssis.edu.vn') ? account.email : profile?.email ?? account.email }
 }
 
 export function accountErrors(data, input) {
@@ -42,9 +43,12 @@ function persist(data, account) {
 
 export function saveAccount(data, input, actorRole) {
   if (!canManageSystem(actorRole)) throw new Error('Không có quyền quản lý tài khoản.')
+  const previous = find(accountsOf(data), input.id)
+  if (previous && (previous.role !== input.role || previous.profileId !== input.profileId)) {
+    throw new Error('Không thể đổi vai trò hoặc hồ sơ liên kết của tài khoản đã cấp.')
+  }
   const [issue] = Object.values(accountErrors(data, input))
   if (issue) throw new Error(issue)
-  const previous = find(accountsOf(data), input.id)
   const { name, email } = accountIdentity(data, input)
   return persist(data, {
     id: input.id, username: input.username.trim(), role: input.role,

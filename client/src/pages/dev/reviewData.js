@@ -1,5 +1,5 @@
 import { accountErrors, accountsOf, saveAccount } from '../../features/admin/academics/accountData.js'
-import { assignTeacher, find, markKey, seed, semesters, slotKey } from '../../features/admin/academics/academicData.js'
+import { assignTeacher, find, markKey, scoreColumns, scoreTypesOf, seed, semesters, slotKey } from '../../features/admin/academics/academicData.js'
 
 export function planReviewData(data) {
   const additions = []
@@ -56,7 +56,8 @@ export function planReviewData(data) {
       }
       const key = markKey(student.id, subject.id, term)
       if (!Object.hasOwn(marks, key)) {
-        const pair = term === '2' && subject.id === 'MH01' ? [0, 6] : [6 + index % 3, 7 + index % 3]
+        const sample = term === '2' && subject.id === 'MH01' ? [0, 6] : [6 + index % 3, 7 + index % 3]
+        const pair = scoreColumns(scoreTypesOf(data, term)).map((_, column) => sample[column % 2])
         marks[key] = pair
         addedMarks++
         additions.push(`Thêm điểm Nguyễn Gia An · ${subject.name} · học kỳ ${term}: ${pair.join(' và ')}.`)

@@ -1,8 +1,8 @@
-import { scoreDecimal } from './academic.js'
+import { scoreDecimal } from './scores.js'
 import { requireTransaction } from './transaction.js'
 
 const fields = {
-  grade: ['shortScore', 'periodScore'],
+  grade: ['scores'],
   enrollment: ['studentId', 'classId', 'termId'],
   teaching: ['teacherId'],
   homeroom: ['teacherId'],
@@ -11,7 +11,7 @@ const fields = {
   teacherProfile: ['version', 'active'],
   subject: ['version', 'active'],
   class: ['version', 'active'],
-  policy: ['minAge', 'maxAge', 'capacity', 'subjectPass', 'semesterPass'],
+  policy: ['minAge', 'maxAge', 'capacity', 'subjectPass', 'semesterPass', 'minScore', 'maxScore', 'scoreTypes'],
   report: ['reportId'],
   schoolYear: ['startYear'],
   permission: ['level'],
@@ -19,11 +19,23 @@ const fields = {
 }
 const actions = new Set(['create', 'update', 'assign', 'unassign', 'lock', 'unlock', 'snapshot', 'delete', 'leave', 'return', 'close', 'reopen',
   'graduate', 'ungraduate'])
+// Điểm thành phần theo loại điểm: { '15PHUT': ['8.00', null] }
+function checkScores(value) {
+  for (const list of Object.values(value)) list.forEach(scoreDecimal)
+}
+function checkScoreTypes(value) {
+  for (const { code, columns, weight, ...rest } of value) {
+    if (typeof code !== 'string' || !Number.isSafeInteger(columns) || Object.keys(rest).length) throw new TypeError('Invalid audit value')
+    scoreDecimal(weight)
+  }
+}
 function auditPayload(resource, values) {
   if (values == null) return null
   for (const [key, value] of Object.entries(values)) {
     if (!fields[resource].includes(key)) throw new TypeError('Invalid audit field')
-    if (['shortScore', 'periodScore', 'subjectPass', 'semesterPass'].includes(key)) scoreDecimal(value)
+    if (key === 'scores') checkScores(value)
+    else if (key === 'scoreTypes') checkScoreTypes(value)
+    else if (['subjectPass', 'semesterPass', 'minScore', 'maxScore'].includes(key)) scoreDecimal(value)
     else if (['locked', 'active', 'closed'].includes(key) ? typeof value !== 'boolean' : value !== null && (!Number.isSafeInteger(value) || value < 0)) {
       throw new TypeError('Invalid audit value')
     }

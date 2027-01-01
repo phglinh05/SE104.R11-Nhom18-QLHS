@@ -1,6 +1,6 @@
 # Từ điển dữ liệu Phase 12.2
 
-Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 007. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
+Các kiểu, giá trị mặc định, khóa, CHECK và thứ tự index dưới đây được đọc trực tiếp từ MySQL 8.4.8 sau migration 010. Ví dụ là dữ liệu giả lập. FK dùng chính sách mặc định RESTRICT, riêng DIEMTHANHPHAN xóa theo CTBANGDIEMMON. Dấu — ở cột DEFAULT nghĩa là không có giá trị mặc định rõ ràng hoặc NULL ngầm theo nullable.
 
 [Mô hình và quy tắc lịch sử](DATABASE_FOUNDATION.md)
 
@@ -22,7 +22,11 @@ erDiagram
     LOP ||--o{ CTBAOCAOTKHOCKY : CTBAOCAOTKHOCKY_ibfk_2
     BAOCAOTKMON ||--o{ CTBAOCAOTKMON : CTBAOCAOTKMON_ibfk_1
     LOP ||--o{ CTBAOCAOTKMON : CTBAOCAOTKMON_ibfk_2
+    CTBANGDIEMMON ||--o{ DIEMTHANHPHAN : DIEMTHANHPHAN_ibfk_1
+    LOAIDIEM ||--o{ DIEMTHANHPHAN : DIEMTHANHPHAN_ibfk_2
     NAMHOC ||--o{ HOCKY : HOCKY_ibfk_1
+    HOCKY ||--o{ LOAIDIEMHOCKY : LOAIDIEMHOCKY_ibfk_1
+    LOAIDIEM ||--o{ LOAIDIEMHOCKY : LOAIDIEMHOCKY_ibfk_2
     KHOI ||--o{ LOP : LOP_ibfk_1
     NAMHOC ||--o{ LOP : LOP_ibfk_2
     HOCKY ||--o{ MONHOCKY : MONHOCKY_ibfk_1
@@ -89,8 +93,6 @@ erDiagram
         int MaHocSinh PK, FK
         int MaHocKy FK
         int MaLop FK
-        decimal Diem15Phut
-        decimal Diem1Tiet
     }
     CTBAOCAOTKHOCKY {
         int MaBaoCaoTKHocKy PK, FK
@@ -113,6 +115,13 @@ erDiagram
         smallint SoLuongDat
         smallint SoLuongThieu
         decimal TiLe
+    }
+    DIEMTHANHPHAN {
+        int MaBangDiem PK, FK
+        int MaHocSinh PK, FK
+        varchar MaLoaiDiem PK, FK
+        tinyint Lan PK
+        decimal Diem
     }
     GIAOVIEN {
         int MaGiaoVien PK
@@ -150,6 +159,19 @@ erDiagram
     KHOI {
         int MaKhoi PK
         varchar TenKhoi UK
+    }
+    LOAIDIEM {
+        varchar MaLoaiDiem PK
+        varchar TenLoaiDiem UK
+        tinyint ThuTu UK
+        tinyint SoCot
+        decimal HeSo
+    }
+    LOAIDIEMHOCKY {
+        int MaHocKy PK, FK
+        varchar MaLoaiDiem PK, FK
+        tinyint SoCot
+        decimal HeSo
     }
     LOP {
         int MaLop PK, UK
@@ -241,6 +263,8 @@ erDiagram
         decimal DiemDatMon
         decimal DiemDatHocKy
         int PhienBan
+        decimal DiemToiThieu
+        decimal DiemToiDa
     }
     XEPLOP {
         int MaHocSinh PK, FK, UK
@@ -332,11 +356,7 @@ erDiagram
 | MaHocSinh | Khóa hồ sơ học sinh ổn định | int unsigned | NO | — | FOREIGN KEY CTBANGDIEMMON_ibfk_2 → XEPLOP.MaHocSinh / PRIMARY KEY PRIMARY | 101 | Giữ phiên hoặc kỳ lịch sử · Hạn chế |
 | MaHocKy | Định danh kỳ thuộc một năm | int unsigned | NO | — | FOREIGN KEY CTBANGDIEMMON_ibfk_1 → BANGDIEM.MaHocKy / FOREIGN KEY CTBANGDIEMMON_ibfk_2 → XEPLOP.MaHocKy | 2 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
 | MaLop | Định danh lớp trong năm | int unsigned | NO | — | FOREIGN KEY CTBANGDIEMMON_ibfk_1 → BANGDIEM.MaLop / FOREIGN KEY CTBANGDIEMMON_ibfk_2 → XEPLOP.MaLop | 42 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
-| Diem15Phut | Điểm 15 phút | decimal(4,2) | YES | — | CHECK bên dưới | 0.00 | Giữ phiên hoặc kỳ lịch sử · Hạn chế |
-| Diem1Tiet | Điểm một tiết | decimal(4,2) | YES | — | CHECK bên dưới | 9.00 | Giữ phiên hoặc kỳ lịch sử · Hạn chế |
 
-- CHECK `(Diem15Phut between 0 and 10)`
-- CHECK `(Diem1Tiet between 0 and 10)`
 - INDEX `MaBangDiem (MaBangDiem, MaHocKy, MaLop)`
 - INDEX `MaHocSinh (MaHocSinh, MaHocKy, MaLop)`
 - UNIQUE/PK `PRIMARY (MaBangDiem, MaHocSinh)`
@@ -382,6 +402,21 @@ erDiagram
 - INDEX `MaBaoCaoTKMon (MaBaoCaoTKMon, MaNamHoc)`
 - INDEX `MaLop (MaLop, MaNamHoc)`
 - UNIQUE/PK `PRIMARY (MaBaoCaoTKMon, MaLop)`
+
+## DIEMTHANHPHAN
+
+| Cột | Ý nghĩa | SQL | NULL | Mặc định / dẫn xuất | Khóa và kiểm tra | Ví dụ | Lịch sử và độ nhạy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MaBangDiem | Định danh đầu bảng điểm | int unsigned | NO | — | FOREIGN KEY DIEMTHANHPHAN_ibfk_1 → CTBANGDIEMMON.MaBangDiem / PRIMARY KEY PRIMARY | 8 | Giữ định danh đã tham chiếu · Nội bộ |
+| MaHocSinh | Khóa hồ sơ học sinh ổn định | int unsigned | NO | — | FOREIGN KEY DIEMTHANHPHAN_ibfk_1 → CTBANGDIEMMON.MaHocSinh / PRIMARY KEY PRIMARY | 101 | Giữ định danh đã tham chiếu · Hạn chế |
+| MaLoaiDiem | Mã loại điểm | varchar(10) · utf8mb4_vi_0900_ai_ci | NO | — | FOREIGN KEY DIEMTHANHPHAN_ibfk_2 → LOAIDIEM.MaLoaiDiem / PRIMARY KEY PRIMARY | 15PHUT | Giữ định danh đã tham chiếu · Nội bộ |
+| Lan | Cột điểm thứ mấy của loại điểm | tinyint unsigned | NO | — | PRIMARY KEY PRIMARY / CHECK bên dưới | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| Diem | Điểm của một lần kiểm tra | decimal(4,2) | NO | — | CHECK bên dưới | 8.00 | Giữ định danh đã tham chiếu · Hạn chế |
+
+- CHECK `(Lan between 1 and 10)`
+- CHECK `(Diem between 0 and 10)`
+- INDEX `MaLoaiDiem (MaLoaiDiem)`
+- UNIQUE/PK `PRIMARY (MaBangDiem, MaHocSinh, MaLoaiDiem, Lan)`
 
 ## GIAOVIEN
 
@@ -450,6 +485,36 @@ erDiagram
 
 - UNIQUE/PK `PRIMARY (MaKhoi)`
 - UNIQUE/PK `TenKhoi (TenKhoi)`
+
+## LOAIDIEM
+
+| Cột | Ý nghĩa | SQL | NULL | Mặc định / dẫn xuất | Khóa và kiểm tra | Ví dụ | Lịch sử và độ nhạy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MaLoaiDiem | Mã loại điểm | varchar(10) · utf8mb4_vi_0900_ai_ci | NO | — | PRIMARY KEY PRIMARY | 15PHUT | Giữ định danh đã tham chiếu · Nội bộ |
+| TenLoaiDiem | Tên loại điểm | varchar(40) · utf8mb4_vi_0900_ai_ci | NO | — | UNIQUE TenLoaiDiem | Điểm 15 phút | Giữ định danh đã tham chiếu · Nội bộ |
+| ThuTu | Thứ tự hiển thị loại điểm | tinyint unsigned | NO | — | UNIQUE ThuTu | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| SoCot | Số cột điểm mỗi môn trong một học kỳ, 0 là không dùng | tinyint unsigned | NO | — | CHECK bên dưới | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| HeSo | Hệ số khi tính trung bình môn | decimal(4,2) | NO | — | CHECK bên dưới | 2.00 | Giữ định danh đã tham chiếu · Nội bộ |
+
+- CHECK `(SoCot between 0 and 10)`
+- CHECK `((HeSo > 0) and (HeSo <= 10))`
+- UNIQUE/PK `PRIMARY (MaLoaiDiem)`
+- UNIQUE/PK `TenLoaiDiem (TenLoaiDiem)`
+- UNIQUE/PK `ThuTu (ThuTu)`
+
+## LOAIDIEMHOCKY
+
+| Cột | Ý nghĩa | SQL | NULL | Mặc định / dẫn xuất | Khóa và kiểm tra | Ví dụ | Lịch sử và độ nhạy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MaHocKy | Định danh kỳ thuộc một năm | int unsigned | NO | — | FOREIGN KEY LOAIDIEMHOCKY_ibfk_1 → HOCKY.MaHocKy / PRIMARY KEY PRIMARY | 2 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
+| MaLoaiDiem | Mã loại điểm | varchar(10) · utf8mb4_vi_0900_ai_ci | NO | — | FOREIGN KEY LOAIDIEMHOCKY_ibfk_2 → LOAIDIEM.MaLoaiDiem / PRIMARY KEY PRIMARY | 15PHUT | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
+| SoCot | Số cột điểm mỗi môn trong một học kỳ, 0 là không dùng | tinyint unsigned | NO | — | CHECK bên dưới | 1 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
+| HeSo | Hệ số khi tính trung bình môn | decimal(4,2) | NO | — | CHECK bên dưới | 2.00 | Giữ phiên hoặc kỳ lịch sử · Nội bộ |
+
+- CHECK `(SoCot between 0 and 10)`
+- CHECK `((HeSo > 0) and (HeSo <= 10))`
+- INDEX `MaLoaiDiem (MaLoaiDiem)`
+- UNIQUE/PK `PRIMARY (MaHocKy, MaLoaiDiem)`
 
 ## LOP
 
@@ -626,9 +691,12 @@ erDiagram
 | DiemDatMon | Ngưỡng môn | decimal(4,2) | NO | — | CHECK bên dưới | 5.00 | Giữ định danh đã tham chiếu · Nội bộ |
 | DiemDatHocKy | Ngưỡng học kỳ | decimal(4,2) | NO | — | CHECK bên dưới | 5.00 | Giữ định danh đã tham chiếu · Nội bộ |
 | PhienBan | Phiên bản chống ghi đè | int unsigned | NO | 1 | — | 1 | Giữ định danh đã tham chiếu · Nội bộ |
+| DiemToiThieu | Điểm nhỏ nhất được nhập | decimal(4,2) | NO | 0.00 | CHECK bên dưới | 0.00 | Giữ định danh đã tham chiếu · Nội bộ |
+| DiemToiDa | Điểm lớn nhất được nhập | decimal(4,2) | NO | 10.00 | CHECK bên dưới | 10.00 | Giữ định danh đã tham chiếu · Nội bộ |
 
 - CHECK `((Id = 1) and (TuoiToiThieu > 0) and (TuoiToiDa >= TuoiToiThieu) and (SiSoToiDa > 0))`
 - CHECK `((DiemDatMon between 0 and 10) and (DiemDatHocKy between 0 and 10))`
+- CHECK `((DiemToiThieu >= 0) and (DiemToiThieu < DiemToiDa) and (DiemToiDa <= 10))`
 - UNIQUE/PK `PRIMARY (Id)`
 
 ## XEPLOP

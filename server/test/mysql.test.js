@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto'
 import test from 'node:test'
 import { localPool } from '../mysql/local.js'
 import { migrate } from '../mysql/migrate.js'
-import { academicRepository, scoreDecimal } from '../repositories/academic.js'
+import { academicRepository } from '../repositories/academic.js'
 import { administrationRepository } from '../repositories/administration.js'
 import { appendAudit } from '../repositories/audit.js'
 import { reportRepository } from '../repositories/reports.js'
+import { scoreDecimal } from '../repositories/scores.js'
 import { conflict, databaseErrorKind, inTransaction } from '../repositories/transaction.js'
 import { makeAcademicFixture } from './fixtures/academic.js'
 
@@ -26,7 +27,7 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
       assert.match(status.version, /^8\.4\./u)
       assert.equal(status.applied, 0)
       const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')
-      assert.equal(total, 22)
+      assert.equal(total, 25)
       assert.equal((await administrationRepository(app).currentPolicy()).DiemDatMon, '5.00')
       await assert.rejects(app.query('SELECT PasswordHash FROM TAIKHOAN'), { code: 'ER_COLUMNACCESS_DENIED_ERROR' })
       await assert.rejects(app.query('DELETE FROM NHATKYNGHIEPVU WHERE 1=0'), { code: 'ER_TABLEACCESS_DENIED_ERROR' })
@@ -36,7 +37,7 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
     const { year, yearId, termId, term2, classId, otherClass, lastClass, subjectId, teacher, replacement, actor, students } = fixture
     const [studentId, outsider, one, two] = students
     const slot = { classId, yearId, termId, subjectId }
-    const grade = { studentId, classId, termId, shortScore: '0.00', periodScore: null }
+    const grade = { studentId, classId, termId, scores: { '15PHUT': ['0.00'], '1TIET': [null] } }
     let gradebookId
     await t.test('FK context, unique roster, stable identity and contained grades', async () => {
       await inTransaction(app, async cx => {
@@ -49,12 +50,12 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
       const repo = academicRepository(app)
       assert.equal((await repo.findStudent(studentId)).NgaySinh, '2084-03-01')
       assert.deepEqual((await repo.enrollmentHistory(studentId)).map(row => row.MaLop), [otherClass, classId])
-      assert.equal((await repo.results(studentId, termId))[0].Diem15Phut, '0.00')
-      assert.equal((await repo.results(studentId, termId))[0].Diem1Tiet, null)
+      assert.equal((await repo.results(studentId, termId))[0].Diem['15PHUT'][0], '0.00')
+      assert.equal((await repo.results(studentId, termId))[0].Diem['1TIET'], undefined)
       await assert.rejects(inTransaction(app, cx => academicRepository(cx).addEnrollment({ studentId, classId: otherClass, termId, yearId })), { code: 'ER_DUP_ENTRY' })
       await assert.rejects(inTransaction(app, cx => academicRepository(cx).writeGrade({ ...grade, gradebookId, studentId: outsider })), { code: 'ER_NO_REFERENCED_ROW_2' })
       await assert.rejects(inTransaction(app, cx => academicRepository(cx).writeGrade({ ...grade, gradebookId, classId: otherClass })), { code: 'ER_NO_REFERENCED_ROW_2' })
-      await assert.rejects(app.execute('UPDATE CTBANGDIEMMON SET Diem15Phut=10.01 WHERE MaBangDiem=?', [gradebookId]), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' })
+      await assert.rejects(app.execute('INSERT INTO DIEMTHANHPHAN (MaBangDiem,MaHocSinh,MaLoaiDiem,Lan,Diem) VALUES (?,?,?,2,10.01)', [gradebookId, studentId, '15PHUT']), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' })
       await assert.rejects(inTransaction(app, cx => academicRepository(cx).insertGradebook(slot)), { code: 'ER_DUP_ENTRY' })
       const nextYearId = await inTransaction(db, async cx => {
         const [result] = await cx.execute('INSERT INTO NAMHOC (NamBatDau,NgayBatDau,NgayKetThuc) VALUES (?,?,?)',
@@ -88,7 +89,7 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
       const update = value => inTransaction(app, async cx => {
         const repo = academicRepository(cx)
         await repo.advanceGradebook(gradebookId, 1)
-        await repo.writeGrade({ ...grade, gradebookId, periodScore: value })
+        await repo.writeGrade({ ...grade, gradebookId, scores: { ...grade.scores, '1TIET': [value] } })
       })
       const changes = await Promise.allSettled([update('9.00'), update('10.00')])
       assert.equal(changes.filter(result => result.status === 'fulfilled').length, 1)
@@ -137,7 +138,7 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
       assert.equal(await reportRepository(app).readSnapshot('subject', reportId, [otherClass]), null)
       const listed = await reportRepository(app).listSnapshots('subject', { termId, subjectId, classIds: [classId] })
       assert.deepEqual(listed.map(row => row.id), [reportId])
-      assert.equal((await academicRepository(app).results(studentId, termId))[0].Diem15Phut, '0.00')
+      assert.equal((await academicRepository(app).results(studentId, termId))[0].Diem['15PHUT'][0], '0.00')
       await assert.rejects(create({ ...header, key: 'invalid-rate' }, [{ ...rows[0], passRate: '0.00' }]), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' })
       assert.equal((await create({ ...header, key: 'empty-class' },
         [{ ...rows[0], classId: otherClass, size: 0, passed: 0, passRate: null }])).created, true)
@@ -186,32 +187,29 @@ test('MySQL 8.4 DAL acceptance', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, 
         const academics = academicRepository(cx)
         const policies = administrationRepository(cx)
         const previous = await policies.currentPolicy()
-        await academics.writeGrade({ ...grade, gradebookId, shortScore: '4.99', periodScore: '5.00' })
+        await academics.writeGrade({ ...grade, gradebookId, scores: { '15PHUT': ['4.99'], '1TIET': ['5.00'] } })
         const [result] = await academics.results(studentId, termId)
-        const numerator = BigInt(result.Diem15Phut.replace('.', '')) + 2n * BigInt(result.Diem1Tiet.replace('.', ''))
+        const numerator = BigInt(result.Diem['15PHUT'][0].replace('.', '')) + 2n * BigInt(result.Diem['1TIET'][0].replace('.', ''))
         assert.equal(numerator, 1499n)
         assert.ok(numerator < 3n * 500n)
         await policies.updatePolicy(previous.PhienBan, { minAge: previous.TuoiToiThieu, maxAge: previous.TuoiToiDa,
-          capacity: previous.SiSoToiDa, subjectPass: '8.00', semesterPass: previous.DiemDatHocKy })
+          capacity: previous.SiSoToiDa, subjectPass: '8.00', semesterPass: previous.DiemDatHocKy, minScore: previous.DiemToiThieu, maxScore: previous.DiemToiDa })
         const [[report]] = await cx.execute('SELECT MaBaoCaoTKMon AS id FROM BAOCAOTKMON WHERE NguoiLap=? AND KhoaYeuCau=?', [actor, 'subject-check'])
         assert.equal((await reportRepository(cx).readSnapshot('subject', report.id)).header.DiemDatMon, '5.00')
         await policies.updatePolicy(previous.PhienBan + 1, { minAge: previous.TuoiToiThieu, maxAge: previous.TuoiToiDa,
-          capacity: previous.SiSoToiDa, subjectPass: previous.DiemDatMon, semesterPass: previous.DiemDatHocKy })
+          capacity: previous.SiSoToiDa, subjectPass: previous.DiemDatMon, semesterPass: previous.DiemDatHocKy, minScore: previous.DiemToiThieu, maxScore: previous.DiemToiDa })
       })
     })
-    await t.test('contact projection updates atomically and rejects a conflicting account email', async () => {
+    await t.test('student contact email is independent of the linked account email', async () => {
       const profile = await academicRepository(app).findStudent(studentId)
       const username = 'linked-student-' + year
       await db.execute(`INSERT INTO TAIKHOAN (TenDangNhap,Email,VaiTro,MaHocSinh) VALUES (?,?,'STUDENT',?)`,
         [username, profile.Email, studentId])
-      const values = { id: studentId, name: profile.HoTen, gender: profile.GioiTinh, birth: profile.NgaySinh, address: profile.DiaChi }
-      await assert.rejects(inTransaction(app, cx => academicRepository(cx).updateStudent({
-        ...values, version: profile.PhienBan, email: 'admin' + year + '@example.test',
-      })), { code: 'ER_DUP_ENTRY' })
-      assert.equal((await academicRepository(app).findStudent(studentId)).Email, profile.Email)
       const email = 'linked-' + year + '@example.test'
-      await inTransaction(app, cx => academicRepository(cx).updateStudent({ ...values, version: profile.PhienBan, email }))
-      assert.equal((await administrationRepository(app).findAccount(username)).Email, email)
+      await inTransaction(app, cx => academicRepository(cx).updateStudent({ id: studentId, name: profile.HoTen, gender: profile.GioiTinh,
+        birth: profile.NgaySinh, address: profile.DiaChi, version: profile.PhienBan, email }))
+      assert.equal((await academicRepository(app).findStudent(studentId)).Email, email)
+      assert.equal((await administrationRepository(app).findAccount(username)).Email, profile.Email)
     })
   } finally {
     await Promise.all([app.end(), db.end()])

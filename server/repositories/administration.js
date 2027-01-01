@@ -2,7 +2,7 @@ import { appendAudit } from './audit.js'
 import { conflict, requireTransaction } from './transaction.js'
 
 const accountColumns = 'MaTaiKhoan,TenDangNhap,Email,VaiTro,HoTenAdmin,MaHocSinh,MaGiaoVien,BiKhoa,PhienBan'
-const policyColumns = 'TuoiToiThieu,TuoiToiDa,SiSoToiDa,DiemDatMon,DiemDatHocKy,PhienBan'
+const policyColumns = 'TuoiToiThieu,TuoiToiDa,SiSoToiDa,DiemDatMon,DiemDatHocKy,DiemToiThieu,DiemToiDa,PhienBan'
 
 export function administrationRepository(db) {
   async function first(sql, values = []) {
@@ -27,6 +27,10 @@ export function administrationRepository(db) {
   return {
     findAccount(username) {
       return first(`SELECT ${accountColumns} FROM TAIKHOAN WHERE TenDangNhapChuan=?`, [username.trim().toLowerCase()])
+    },
+    async accountAddressTaken(username, email) {
+      return Boolean(await first('SELECT MaTaiKhoan FROM TAIKHOAN WHERE BINARY TenDangNhapChuan=BINARY ? OR BINARY LOWER(TRIM(Email))=BINARY ? LIMIT 1',
+        [username, email]))
     },
     findAccountById(id, lock = false) {
       if (lock) requireTransaction(db)
@@ -80,8 +84,6 @@ export function administrationRepository(db) {
     async updateTeacher({ id, version, name, email, active }) {
       await conditional('UPDATE GIAOVIEN SET HoTen=?,Email=?,HoatDong=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=? AND PhienBan=?',
         [name, email, active, id, version])
-      await db.execute('UPDATE TAIKHOAN SET Email=?,PhienBan=PhienBan+1 WHERE MaGiaoVien=? AND BINARY Email <> BINARY ?',
-        [email, id, email])
     },
     currentPolicy(lock = '') {
       if (lock) requireTransaction(db)
@@ -103,9 +105,9 @@ export function administrationRepository(db) {
       return conditional('UPDATE TAIKHOAN SET PasswordHash=?,BiKhoa=?,PhienBan=PhienBan+1 WHERE MaTaiKhoan=? AND PhienBan=?',
         [hash, locked, id, version])
     },
-    updatePolicy(version, { minAge, maxAge, capacity, subjectPass, semesterPass }) {
-      return conditional(`UPDATE THAMSO SET TuoiToiThieu=?,TuoiToiDa=?,SiSoToiDa=?,DiemDatMon=?,DiemDatHocKy=?,PhienBan=PhienBan+1
-        WHERE Id=1 AND PhienBan=?`, [minAge, maxAge, capacity, subjectPass, semesterPass, version])
+    updatePolicy(version, { minAge, maxAge, capacity, subjectPass, semesterPass, minScore, maxScore }) {
+      return conditional(`UPDATE THAMSO SET TuoiToiThieu=?,TuoiToiDa=?,SiSoToiDa=?,DiemDatMon=?,DiemDatHocKy=?,DiemToiThieu=?,DiemToiDa=?,PhienBan=PhienBan+1
+        WHERE Id=1 AND PhienBan=?`, [minAge, maxAge, capacity, subjectPass, semesterPass, minScore, maxScore, version])
     },
     async insertHomeroom({ classId, yearId, teacherId }) {
       requireTransaction(db)

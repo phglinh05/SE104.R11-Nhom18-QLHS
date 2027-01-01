@@ -1,5 +1,6 @@
 import { adminDirectoryRepository } from '../repositories/adminDirectory.js'
 import { schoolYearRepository } from '../repositories/schoolYear.js'
+import { scoreTypeRepository } from '../repositories/scores.js'
 import { adminOnly, date, fail, id, object, required, text } from './foundation.js'
 import { provisionalStatus, rounded, semesterAverage, subjectAverage, termPolicy } from './results.js'
 
@@ -47,7 +48,7 @@ export async function judgeStudents({ db, academic, admin }, startYear, studentI
     for (const row of await repo.yearGrades(year.MaNamHoc, latest.filter(item => item.NamBatDau === begin).map(item => item.MaHocSinh))) {
       const byTerm = students.get(row.MaHocSinh) ?? new Map()
       const entry = byTerm.get(row.MaHocKy) ?? { group: row, averages: [] }
-      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage(row))
+      if (row.MaMonHoc !== null) entry.averages.push(subjectAverage(row, terms.find(term => term.MaHocKy === row.MaHocKy).LoaiDiem))
       byTerm.set(row.MaHocKy, entry)
       students.set(row.MaHocSinh, byTerm)
     }
@@ -126,6 +127,53 @@ async function lockStudentAccount({ admin, audit }, repo, studentId) {
   await audit({ resource: 'account', resourceId: account.MaTaiKhoan, action: 'lock', before: { locked: false }, after: { locked: true } })
 }
 
+async function autoPlacePromoted(context, source, next, day) {
+  const directory = adminDirectoryRepository(context.db)
+  const enrolled = new Set((await directory.enrollments(source.MaNamHoc)).map(row => row.MaHocSinh))
+  const candidates = (await directory.students()).filter(row =>
+    enrolled.has(row.MaHocSinh) && !row.NgayNghi && !row.NgayTotNghiep)
+  if (!candidates.length) return { placed: 0, pending: 0 }
+  const verdicts = await judgeStudents(context, source.NamBatDau + 1, candidates.map(row => row.MaHocSinh))
+  const promoted = candidates.filter(row => {
+    const verdict = verdicts.get(row.MaHocSinh)
+    return verdict?.startYear === source.NamBatDau && verdict.outcome === 'promoted'
+  })
+  if (!next || !promoted.length) return { placed: 0, pending: promoted.length }
+
+  const existing = await directory.enrollments(next.MaNamHoc)
+  const alreadyAssigned = new Set(existing.map(row => row.MaHocSinh))
+  const waiting = promoted.filter(row => !alreadyAssigned.has(row.MaHocSinh))
+  if (!waiting.length) return { placed: 0, pending: 0 }
+  const open = (await directory.terms(next.MaNamHoc)).filter(term => !term.DaChot)
+  const future = open.filter(term => term.NgayKetThuc >= day)
+  const targetTerms = future.length ? future : open
+  if (!targetTerms.length) return { placed: 0, pending: waiting.length }
+
+  const counts = new Map()
+  for (const row of existing.filter(row => row.ConHoc)) {
+    const key = row.MaLop + ':' + row.MaHocKy
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const groups = (await directory.classes(next.MaNamHoc)).filter(row => row.HoatDong).map(row => ({
+    ...row, size: Math.max(...targetTerms.map(term => counts.get(row.MaLop + ':' + term.MaHocKy) ?? 0)),
+    studentIds: [],
+  })).sort((a, b) => a.TenLop.localeCompare(b.TenLop, 'vi', { numeric: true }))
+  let placed = 0
+  for (const student of waiting) {
+    const level = verdicts.get(student.MaHocSinh).nextLevel
+    const group = groups.reduce((best, row) => row.TenKhoi === level && row.size < context.policy.SiSoToiDa &&
+      (!best || row.size < best.size) ? row : best, null)
+    if (!group) continue
+    group.studentIds.push(student.MaHocSinh)
+    group.size++
+    placed++
+  }
+  for (const group of groups.filter(row => row.studentIds.length).sort((a, b) => a.MaLop - b.MaLop)) {
+    await placeStudents(context, group.MaLop, group.studentIds, day)
+  }
+  return { placed, pending: waiting.length - placed }
+}
+
 export function schoolYearServices(run, clock = today) {
   // Học kỳ cần chốt/mở và các học kỳ cùng năm. Gọi trong giao dịch độc quyền nên không có ai đang ghi điểm.
   async function termInYear({ db, academic }, termId) {
@@ -134,7 +182,7 @@ export function schoolYearServices(run, clock = today) {
   }
 
   return {
-    // Chốt học kỳ: khóa điểm, phân công, xếp lớp của kỳ và giữ điểm đạt đang áp dụng.
+    // Chốt học kỳ: khóa điểm, phân công, xếp lớp của kỳ và giữ điểm đạt, số cột, hệ số đang áp dụng.
     closeTerm(actor, termId) {
       return run(actor, adminOnly, async context => {
         const { term, terms } = await termInYear(context, termId)
@@ -142,9 +190,15 @@ export function schoolYearServices(run, clock = today) {
         if (terms.some(row => row.SoKy < term.SoKy && !row.DaChot)) fail('RULE_VIOLATION', 'Previous term is still open')
         const { policy } = context
         await schoolYearRepository(context.db).closeTerm(term.MaHocKy, policy, clock())
+        await scoreTypeRepository(context.db).keepForTerm(term.MaHocKy)
         await context.audit({ resource: 'term', resourceId: term.MaHocKy, action: 'close', before: { closed: false },
           after: { closed: true, subjectPass: policy.DiemDatMon, semesterPass: policy.DiemDatHocKy } })
-        return { id: term.MaHocKy, closed: true }
+        let autoPlacement
+        if (terms.length === 2 && terms.every(row => row.MaHocKy === term.MaHocKy || row.DaChot)) {
+          const next = (await adminDirectoryRepository(context.db).years()).find(row => row.NamBatDau === term.NamBatDau + 1)
+          autoPlacement = await autoPlacePromoted(context, term, next, clock())
+        }
+        return { id: term.MaHocKy, closed: true, autoPlacement }
       }, { write: true, exclusive: true })
     },
 
@@ -259,7 +313,8 @@ export function schoolYearServices(run, clock = today) {
 
     // Tạo năm học kế tiếp gồm 2 học kỳ, các môn đang áp dụng và (nếu chọn) các lớp giống năm trước.
     createYear(actor, input) {
-      return run(actor, adminOnly, async ({ db, audit }) => {
+      return run(actor, adminOnly, async context => {
+        const { db, audit } = context
         object(input)
         const start = date(input.start, 'start date')
         const firstEnd = date(input.firstEnd, 'first term end')
@@ -278,7 +333,9 @@ export function schoolYearServices(run, clock = today) {
         }
         if (latest && input.copyClasses) await repo.copyClasses(latest.MaNamHoc, yearId)
         await audit({ resource: 'schoolYear', resourceId: yearId, action: 'create', after: { startYear } })
-        return { id: yearId, startYear }
+        const autoPlacement = latest && isClosed(await adminDirectoryRepository(db).terms(latest.MaNamHoc))
+          ? await autoPlacePromoted(context, latest, { MaNamHoc: yearId }, clock()) : undefined
+        return { id: yearId, startYear, autoPlacement }
       }, { write: true, exclusive: true })
     },
 
@@ -352,7 +409,7 @@ export function schoolYearServices(run, clock = today) {
             const gradebookId = header?.MaBangDiem ?? await academic.insertGradebook({ ...slot, yearId: group.MaNamHoc })
             if (header) await academic.advanceGradebook(gradebookId, header.PhienBan)
             await academic.writeGrade({ gradebookId, studentId, termId, classId: group.MaLop,
-              shortScore: grade.Diem15Phut, periodScore: grade.Diem1Tiet })
+              scores: grade.Diem })
           }
           await audit({ resource: 'enrollment', resourceId: studentId + ':' + termId, action: 'update',
             before: { studentId, classId: from, termId }, after: { studentId, classId: group.MaLop, termId } })

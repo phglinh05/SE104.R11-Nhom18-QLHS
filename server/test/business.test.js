@@ -10,17 +10,29 @@ import { provisionalStatus, rounded, semesterAverage, subjectAverage } from '../
 import { makeAcademicFixture } from './fixtures/academic.js'
 
 test('result arithmetic preserves zero and incomplete sets; pass rule uses the two-decimal rounded average', () => {
-  const near = subjectAverage({ Diem15Phut: '4.99', Diem1Tiet: '5.00' })
-  const zero = subjectAverage({ Diem15Phut: '0.00', Diem1Tiet: '0.00' })
+  const type = (MaLoaiDiem, SoCot, HeSo) => ({ MaLoaiDiem, SoCot, HeSo })
+  const two = [type('15PHUT', 1, '1.00'), type('1TIET', 1, '2.00'), type('CUOIKY', 0, '3.00')]
+  const average = (short, period) => subjectAverage({ Diem: { '15PHUT': [short], '1TIET': [period] } }, two)
+  const near = average('4.99', '5.00')
+  const zero = average('0.00', '0.00')
   assert.deepEqual(near, { numerator: 1499, denominator: 300 })
   assert.deepEqual(zero, { numerator: 0, denominator: 300 })
-  assert.equal(subjectAverage({ Diem15Phut: '0.00', Diem1Tiet: null }), null)
+  assert.equal(average('0.00', null), null)
+  const three = [type('15PHUT', 1, '1.00'), type('1TIET', 1, '2.00'), type('CUOIKY', 1, '3.00')]
+  assert.equal(subjectAverage({ Diem: { '15PHUT': ['10.00'], '1TIET': ['10.00'] } }, three), null)
+  assert.equal(rounded(subjectAverage({ Diem: { '15PHUT': ['10.00'], '1TIET': ['10.00'], CUOIKY: ['0.00'] } }, three)), 5)
+  // Nhiều cột và hệ số lẻ: (8 + 7 + 9 + 1,5 × 6 + 3 × 5) / (3 + 1,5 + 3) = 6,4
+  const many = [type('15PHUT', 3, '1.00'), type('1TIET', 1, '1.50'), type('CUOIKY', 1, '3.00')]
+  const full = { '15PHUT': ['8.00', '7.00', '9.00'], '1TIET': ['6.00'], CUOIKY: ['5.00'] }
+  assert.equal(rounded(subjectAverage({ Diem: full }, many)), 6.4)
+  assert.equal(subjectAverage({ Diem: { ...full, '15PHUT': ['8.00', null, '9.00'] } }, many), null)
+  assert.equal(subjectAverage({ Diem: {} }, [type('15PHUT', 0, '1.00')]), null)
   assert.equal(semesterAverage([zero, null]), null)
   assert.deepEqual(semesterAverage([zero, near]), { numerator: 1499, denominator: 600 })
   // 4,9967 hiển thị 5 nên được tính đạt; 4,99 hiển thị 4,99 nên chưa đạt
   assert.equal(rounded(near), 5)
   assert.equal(provisionalStatus(near, { subjectPass: '5.00' }), 'passed')
-  const below = subjectAverage({ Diem15Phut: '4.99', Diem1Tiet: '4.99' })
+  const below = average('4.99', '4.99')
   assert.equal(rounded(below), 4.99)
   assert.equal(provisionalStatus(below, { subjectPass: '5.00' }), 'failed')
   assert.equal(rounded({ numerator: 2003, denominator: 600 }), 3.34)
@@ -89,7 +101,19 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       await assert.rejects(bus.students.admit(actor, { ...profile, birth: '2020-01-01' }), { code: 'RULE_VIOLATION' })
       await assert.rejects(bus.students.admit(actor, { ...profile, birth: '2010-02-30' }), { code: 'INVALID_INPUT' })
       admitted = await bus.students.admit(actor, profile)
-      await assert.rejects(bus.students.admit(actor, { ...profile, name: '  hoc sinh kiem thu  ' + f.year }), { code: 'DUPLICATE' })
+      assert.match(admitted.account.email, /@tssis\.edu\.vn$/u)
+      assert.ok(admitted.account.temporaryPassword)
+      await assert.rejects(bus.students.admit(actor, { ...profile, gender: 'Nam', name: '  hoc sinh kiem thu  ' + f.year }), { code: 'DUPLICATE' })
+      const sameName = await bus.students.admit(actor, { ...profile, birth: '2010-06-13', email: '' })
+      assert.notEqual(sameName.account.username, admitted.account.username)
+      assert.equal(sameName.Email, '')
+      const linked = await administrationRepository(db).findAccount(sameName.account.username)
+      const change = { username: linked.TenDangNhap, version: linked.PhienBan, email: 'bus-doi-email-' + f.year + '@tssis.edu.vn' }
+      await assert.rejects(bus.directory.updateAccount(learner, linked.MaTaiKhoan, change), { code: 'FORBIDDEN' })
+      for (const fields of [{ role: 'ADMIN' }, { studentId: admitted.MaHocSinh }, { teacherId: f.teacher }]) {
+        await assert.rejects(bus.directory.updateAccount(actor, linked.MaTaiKhoan, { ...change, ...fields }), { code: 'INVALID_INPUT' })
+      }
+      assert.equal((await bus.directory.updateAccount(actor, linked.MaTaiKhoan, change)).Email, change.email)
       const edited = await bus.students.update(actor, admitted.MaHocSinh, 1, { ...profile, address: 'Fixture cập nhật' })
       assert.equal(edited.PhienBan, 2)
       await assert.rejects(bus.students.profile(learner, admitted.MaHocSinh), { code: 'FORBIDDEN' })
@@ -141,24 +165,24 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
     })
 
     await t.test('grade batches validate roster, preserve NULL/zero and reject lost updates', async () => {
-      const grades = [{ studentId: learner.profileId, shortScore: '0', periodScore: '9.00' },
-        { studentId: admitted.MaHocSinh, shortScore: '4.99', periodScore: null }]
+      const grades = [{ studentId: learner.profileId, scores: { '15PHUT': ['0'], '1TIET': ['9.00'] } },
+        { studentId: admitted.MaHocSinh, scores: { '15PHUT': ['4.99'], '1TIET': [null] } }]
       await assert.rejects(bus.grades.save(replacement, { ...slot, version: 0, grades }), { code: 'FORBIDDEN' })
       await assert.rejects(bus.grades.save(learner, { ...slot, version: 0, grades }), { code: 'FORBIDDEN' })
       await assert.rejects(bus.grades.save(teacher, { ...slot, version: 0, grades: [null] }), { code: 'INVALID_INPUT' })
-      await assert.rejects(bus.grades.save(teacher, { ...slot, version: 0, grades: [{ ...grades[0], shortScore: '10.01' }] }), { code: 'INVALID_INPUT' })
+      await assert.rejects(bus.grades.save(teacher, { ...slot, version: 0, grades: [{ ...grades[0], scores: { '15PHUT': ['10.01'] } }] }), { code: 'INVALID_INPUT' })
       await assert.rejects(bus.grades.save(teacher, { ...slot, termId: f.term2, version: 0, grades }), { code: 'FORBIDDEN' })
       await assert.rejects(bus.grades.save(teacher, { ...slot, version: 0,
-        grades: [...grades, { studentId: f.students[1], shortScore: '8', periodScore: '8' }] }), { code: 'INVALID_CONTEXT' })
+        grades: [...grades, { studentId: f.students[1], scores: { '15PHUT': ['8'], '1TIET': ['8'] } }] }), { code: 'INVALID_CONTEXT' })
       assert.equal((await bus.grades.gradebook(teacher, f.classId, f.termId, f.subjectId)).version, 0)
       const result = await bus.grades.save(teacher, { ...slot, version: 0, grades })
       gradeVersion = result.version
       await assert.rejects(bus.grades.save(teacher, { ...slot, version: 0, grades }), { code: 'CONFLICT' })
       const personal = await bus.grades.studentResults(learner, learner.profileId, f.termId)
-      assert.equal(personal.rows[0].Diem15Phut, '0.00')
+      assert.equal(personal.rows[0].Diem['15PHUT'][0], '0.00')
       assert.deepEqual(personal.semester, { numerator: 1800, denominator: 300 })
       const partial = await bus.grades.studentResults(actor, admitted.MaHocSinh, f.termId)
-      assert.equal(partial.rows[0].Diem1Tiet, null)
+      assert.equal(partial.rows[0].Diem['1TIET'], undefined)
       assert.equal(partial.semester, null)
     })
 
@@ -172,8 +196,8 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       assert.deepEqual(term.students.map(row => row.id).sort(), [learner.profileId, admitted.MaHocSinh].sort())
       assert.deepEqual(term.gradebooks, [{ classId: f.classId, subjectId: f.subjectId, version: gradeVersion }])
       assert.deepEqual(term.grades.find(row => row.studentId === learner.profileId),
-        { classId: f.classId, subjectId: f.subjectId, studentId: learner.profileId, shortScore: '0.00', periodScore: '9.00' })
-      assert.equal(term.grades.find(row => row.studentId === admitted.MaHocSinh).periodScore, null)
+        { classId: f.classId, subjectId: f.subjectId, studentId: learner.profileId, scores: { '15PHUT': ['0.00'], '1TIET': ['9.00'] } })
+      assert.equal(term.grades.find(row => row.studentId === admitted.MaHocSinh).scores['1TIET'], undefined)
       // replacement là chủ nhiệm: xem được điểm nhưng không có phân công giảng dạy
       const homeroom = (await portal.workspace(replacement)).terms.find(row => row.id === f.termId)
       assert.deepEqual(homeroom.classes.map(row => row.homeroomTeacherId), [f.replacement])
@@ -233,7 +257,7 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
       try {
         await Promise.race([changed, changing])
         const saving = bus.grades.save(teacher, { ...slot, version: gradeVersion,
-          grades: [{ studentId: learner.profileId, shortScore: '10', periodScore: '10' }] })
+          grades: [{ studentId: learner.profileId, scores: { '15PHUT': ['10'], '1TIET': ['10'] } }] })
         const forbidden = assert.rejects(saving, { code: 'FORBIDDEN' })
         release()
         await forbidden
@@ -242,13 +266,13 @@ test('BUS MySQL integration', { skip: !process.env.TS_MYSQL_TEST_PASSWORD }, asy
         await changing
       }
       const saved = await bus.grades.save(replacement, { ...slot, version: gradeVersion,
-        grades: [{ studentId: learner.profileId, shortScore: '1', periodScore: '1' }] })
+        grades: [{ studentId: learner.profileId, scores: { '15PHUT': ['1'], '1TIET': ['1'] } }] })
       assert.equal(saved.version, gradeVersion + 1)
       assert.equal((await bus.reports.readSnapshot(actor, 'subject', reportId)).rows[0].SoLuongDat, 1)
     })
 
     await t.test('accounts are provisioned locked, preserve metadata and reject duplicate and mismatched links', async () => {
-      const input = { username: 'bus-locked-' + f.year, role: 'STUDENT', studentId: admitted.MaHocSinh }
+      const input = { username: 'bus-locked-' + f.year, role: 'STUDENT', studentId: f.students[1] }
       const account = await bus.accounts.createLocked(actor, input)
       assert.equal(Boolean(account.BiKhoa), true)
       assert.equal(Object.hasOwn(account, 'PasswordHash'), false)

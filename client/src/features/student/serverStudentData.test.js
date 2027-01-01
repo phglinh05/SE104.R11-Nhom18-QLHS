@@ -11,10 +11,11 @@ const dto = {
   class: { id: 5, name: '10A1', level: '10', size: 2, homeroom: null,
     teachers: [{ subjectId: 1, subject: 'Toán', teacher: 'Trần Hồng Hà' }] },
   results: {
+    term: { scoreTypes: [{ code: '15PHUT', name: 'Điểm 15 phút', columns: 1, weight: '1.00' }, { code: '1TIET', name: 'Điểm 1 tiết', columns: 1, weight: '2.00' }] },
     subjects: [
-      { id: 1, name: 'Toán', shortScore: 9, periodScore: 6, average: 7, status: 'passed' },
-      { id: 2, name: 'Ngữ văn', shortScore: 0, periodScore: 0, average: 0, status: 'failed' },
-      { id: 3, name: 'Tin học', shortScore: null, periodScore: 8, average: null, status: 'missing' },
+      { id: 1, name: 'Toán', scores: { '15PHUT': [9], '1TIET': [6] }, average: 7, status: 'passed' },
+      { id: 2, name: 'Ngữ văn', scores: { '15PHUT': [0], '1TIET': [0] }, average: 0, status: 'failed' },
+      { id: 3, name: 'Tin học', scores: { '15PHUT': [null], '1TIET': [8] }, average: null, status: 'missing' },
     ],
     counts: { passed: 1, failed: 1, missing: 1 },
     semester: { average: null, status: 'missing' },
@@ -29,8 +30,9 @@ test('dữ liệu máy chủ đổi sang đúng dạng màn Học sinh', () => {
   assert.equal(view.student.id, 'HS007')
   assert.deepEqual(view.group, { id: 'LOP005', name: '10A1', level: '10', size: 2, homeroom: undefined })
   assert.deepEqual(view.results.map(row => row.status), ['pass', 'fail', 'missing'])
-  assert.equal(view.results[1].shortScore, 0)
-  assert.equal(view.results[2].shortScore, null)
+  assert.equal(view.results[1].scores[0], 0)
+  assert.equal(view.results[2].scores[0], null)
+  assert.deepEqual(view.scoreColumns.map(row => row.label), ['Điểm 15 phút', 'Điểm 1 tiết'])
   assert.deepEqual(view.counts, { pass: 1, fail: 1, missing: 1 })
   assert.deepEqual(view.teaching, [{ id: 'MH001', subject: 'Toán', teacher: 'Trần Hồng Hà' }])
   assert.deepEqual(view.termProgress, [{ term: '1', placed: true, total: 3, entered: true, complete: 2 },

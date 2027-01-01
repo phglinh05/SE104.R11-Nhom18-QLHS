@@ -38,21 +38,20 @@ URL trực tiếp yêu cầu phiên demo đúng vai trò. Khi chưa có phiên, 
 
 ## Dữ liệu demo và backend
 
-Bản demo chạy bằng frontend. Dữ liệu học vụ mẫu và các thay đổi được lưu trong `localStorage` của trình duyệt, còn phiên thử được lưu theo tab. Workspace demo chỉ có trong chế độ development. Frontend chưa kết nối MySQL thực tế hay dùng API nghiệp vụ và xác thực backend. Để chạy demo, chỉ cần khởi động client.
+Developer Resource Hub dùng dữ liệu mẫu trong `localStorage` và phiên thử theo tab. Để chạy chế độ này, chỉ cần khởi động client. Workspace đăng nhập máy chủ dùng API Express và dữ liệu MySQL.
 
-## Web demo trên Render
+Để chạy backend từ source, tạo `server/.env` theo mẫu `server/.env.example` và điền cấu hình MySQL của môi trường muốn dùng. Các file `.env` có thông tin xác thực được giữ trên máy local.
 
-`Dockerfile` đóng gói giao diện, API và MySQL 8.4 kèm dữ liệu mẫu trong một container, `render.yaml` là cấu hình cho Render gói free.
+## Web nhóm qua Cloudflare Tunnel
 
-1. Đăng nhập [Render](https://dashboard.render.com), chọn **New > Blueprint** rồi chọn repo và nhánh chứa `render.yaml`.
-2. Nhập `DEMO_PASSWORD` (tối thiểu 8 ký tự), đây là mật khẩu chung của các tài khoản `quantri`, `gv01`, `gv02`, `hs001`, `hs101`, `hs201`, `hs202`, `hs203`. Cả 9 lớp của 3 khối đều có sẵn điểm hai học kỳ để thử báo cáo, chốt học kỳ, xét lên lớp và xác nhận tốt nghiệp. `hs201` đã qua lớp 10 và đang học 11A1, `hs202` chưa nhập đủ điểm, `hs203` ở lại lớp 10. `JWT_SECRET` được tự sinh.
-3. Chờ build xong rồi mở địa chỉ `https://<tên dịch vụ>.onrender.com`.
+Trên máy đang triển khai, Cloudflare Tunnel chuyển tên miền vào `http://127.0.0.1:10000`. Container `tssis-web-real` phục vụ giao diện và API. Container `tssis-mysql-real` lưu MySQL trong volume `tssis-mysql-real-data`.
 
-Gói free không lưu ổ đĩa: dịch vụ ngủ sau 15 phút không có truy cập, và mỗi lần thức dậy hoặc triển khai lại thì dữ liệu về như ban đầu. Không nhập dữ liệu thật vào bản demo.
+Nếu hai container đã dừng, mở Docker Desktop rồi khởi động lại chúng. Dịch vụ Windows `cloudflared` phục vụ tên miền.
 
-Chạy thử trên máy có Docker, thay các giá trị trong ngoặc nhọn:
-
-```sh
-docker build -t tssis-demo .
-docker run --rm -p 10000:10000 -e JWT_SECRET=<ít nhất 32 ký tự> -e DEMO_PASSWORD=<mật khẩu demo> tssis-demo
+```powershell
+docker start tssis-mysql-real tssis-web-real
+Get-Service cloudflared
+Invoke-RestMethod http://127.0.0.1:10000/api/ready
 ```
+
+Thông tin kết nối của máy triển khai nằm trong `.env.mysql.real` và `.env.web.real`. Mở [TS SIS](https://tssis.nhelenastra.dpdns.org).

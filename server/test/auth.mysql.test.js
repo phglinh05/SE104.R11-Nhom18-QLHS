@@ -38,7 +38,7 @@ test('đăng nhập và các màn học sinh trên MySQL', { skip: !ready }, asy
     const [student, other] = f.students.slice(4, 6)
     const admin = trustedActor({ accountId: f.actor, role: 'ADMIN' })
     await bus.grades.save(admin, { classId: f.lastClass, termId: f.termId, subjectId: f.subjectId, version: 0,
-      grades: [{ studentId: student, shortScore: '9.00', periodScore: '6.00' }, { studentId: other, shortScore: '0.00', periodScore: null }] })
+      grades: [{ studentId: student, scores: { '15PHUT': ['9.00'], '1TIET': ['6.00'] } }, { studentId: other, scores: { '15PHUT': ['0.00'] } }] })
 
     const username = 'e2e-hs-' + f.year
     const testPassword = randomUUID()
